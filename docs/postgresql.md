@@ -1,0 +1,146 @@
+# PostgreSQL warehouse
+
+Run these commands from the repository root in WSL.
+
+```sh
+bash scripts/init-env.sh
+docker compose up -d --wait postgres
+docker compose run --build --rm collector
+docker compose run --rm collector --city paris
+```
+
+The initialization script creates an ignored `.env` with three independent passwords. PostgreSQL 16 runs on the internal Compose network with a named volume. The collector uses Python 3.13 and psycopg 3.3.9. Its second network provides HTTPS access to Open-Meteo. The old SQLite command remains available for local troubleshooting and its existing samples stay in their original database. PostgreSQL starts collecting new samples on the first run.
+
+The initial SQL migration runs when the PostgreSQL volume is empty. The admin owns the schema, the writer can synchronize locations and insert samples, and the reader can query both tables. Date columns use `timestamptz`. The current sample key includes location, validity time and source.
+
+## Inspect data
+
+```sh
+docker compose exec postgres psql -U weather_admin -d weather -c \
+  'SELECT location_id, valid_at, readings FROM raw.weather_current ORDER BY valid_at DESC LIMIT 20;'
+```
+
+## Backup and restore
+
+Run `mkdir -p data` before making a backup. This dump includes the raw schema and rows. Cluster roles and passwords are provisioned separately by the initialization migration.
+
+```sh
+docker compose exec -T postgres pg_dump -U weather_admin -Fc --no-owner --no-acl weather > data/weather.dump
+```
+
+For a restore check, use a fresh database inside the same PostgreSQL service and restore the dump there. Keep the existing warehouse available while checking the restored counts.
+
+```sh
+docker compose exec postgres createdb -U weather_admin weather_restore
+docker compose exec -T postgres pg_restore -U weather_admin -d weather_restore \
+  --exit-on-error --no-owner --no-acl < data/weather.dump
+docker compose exec postgres psql -U weather_admin -d weather_restore -c \
+  'SELECT count(*) FROM raw.weather_current;'
+```
+
+After a full collection, run `bash scripts/check-warehouse.sh` to check coverage and role privileges and to test a dump and restore in a temporary database.
+
+## Seven-day forecasts
+
+On an existing warehouse, apply the migration once before the first forecast collection. A fresh volume applies it during initialization.
+
+```sh
+docker compose up -d --wait postgres
+docker compose exec -T postgres psql -U weather_admin -d weather \
+  -f /docker-entrypoint-initdb.d/002_forecast.sql
+docker compose run --build --rm collector --forecast
+```
+
+A snapshot contains 168 UTC hourly points and seven calendar days in the city's timezone. Sunrise and sunset values are converted to UTC independently for each date. The collection timestamp records retrieval, and the same payload as the latest snapshot does not create another snapshot. A changed payload creates a new snapshot.
+
+Display the daily forecast from the latest Paris snapshot without opening the `psql` pager.
+
+```sh
+docker compose exec postgres psql -P pager=off -U weather_admin -d weather -c "
+SELECT local_date, readings->>'temperature_2m_min' AS min_c,
+       readings->>'temperature_2m_max' AS max_c,
+       readings->>'precipitation_probability_max' AS rain_probability_pct
+FROM raw.forecast_daily
+WHERE snapshot_id = (
+    SELECT snapshot_id FROM raw.forecast_snapshot
+    WHERE location_id = 'paris' ORDER BY snapshot_id DESC LIMIT 1
+)
+ORDER BY local_date;"
+```
+
+The command is manual. It makes two requests per city before retries, and Open-Meteo's equivalent-call accounting can differ from the HTTP request count.
+
+## Open-Meteo request budget
+
+For an existing warehouse, apply migration 003 before rebuilding the collector.
+
+```sh
+docker compose up -d --wait postgres
+docker compose exec -T postgres psql -U weather_admin -d weather \
+  -f /docker-entrypoint-initdb.d/003_api_budget.sql
+docker compose build collector
+```
+
+The PostgreSQL collector reserves budget before each HTTP attempt, including retries. Collectors sharing the same database serialize reservations with a transaction lock. Usage is stored in minute buckets and boundary buckets are counted conservatively. The defaults are 480, 4,000, 8,000 and 240,000 estimated calls per minute, hour, day and rolling 31 days. Set lower limits with `OPEN_METEO_BUDGET_MINUTE`, `OPEN_METEO_BUDGET_HOUR`, `OPEN_METEO_BUDGET_DAY` and `OPEN_METEO_BUDGET_MONTH`.
+
+A current-weather request uses an estimated 1.20 calls. The two forecast requests for one city use 2.00 combined before retries. The estimate follows the [provider's documented accounting](https://open-meteo.com/en/pricing). Usage from the legacy SQLite command or other clients is outside this warehouse budget.
+
+If budget is insufficient, the collector stops before sending the request. Previously committed city data remains available. Scheduling and automatic adjustment of collection frequency are pending.
+
+```sql
+SELECT minute, attempts, units / 100.0 AS estimated_calls
+FROM raw.open_meteo_usage
+ORDER BY minute DESC
+LIMIT 20;
+```
+
+## ERA5 weather history
+
+For an existing warehouse, apply migration 004 before collecting. A new volume applies it during initialization.
+
+```sh
+docker compose up -d --wait postgres
+docker compose exec -T postgres psql -U weather_admin -d weather \
+  -f /docker-entrypoint-initdb.d/004_weather_history.sql
+docker compose run --build --rm collector --history
+```
+
+The default loads 30 complete UTC dates, ending seven days before the current UTC date to allow for [ERA5 publication latency](https://open-meteo.com/en/docs/historical-weather-api). The rows are hourly reanalysis estimates. Their model and source are stored alongside the valid and retrieved timestamps.
+
+Use an explicit inclusive range to resume the same period on a later day.
+
+```sh
+docker compose run --rm collector --history --start 2026-10-28 --end 2026-11-26
+```
+
+Add `--city paris` to select one city. Each window of up to 14 days is committed separately. A retry skips windows that already have every expected hour for the same city, source and model. Archive requests share the same PostgreSQL budget as current weather and forecasts.
+
+```sh
+docker compose exec postgres psql -P pager=off -U weather_admin -d weather -c "
+SELECT location_id, count(*) AS hourly_samples, min(valid_at), max(valid_at)
+FROM raw.weather_history
+GROUP BY location_id ORDER BY location_id;"
+```
+
+## Ingestion run journal
+
+Apply migration 007 to an existing warehouse before upgrading the collector.
+
+```sh
+docker compose up -d --wait postgres
+docker compose exec -T postgres psql -U weather_admin -d weather -f /docker-entrypoint-initdb.d/007_ingestion_runs.sql
+docker compose build collector
+docker compose --profile live up -d collector-live
+```
+
+Each PostgreSQL collector invocation creates a distinct run after argument validation and database connection. `records_received` counts validated weather points handed to storage. An upstream exception with no valid points increments `error_count`. The latter counts failed city operations and terminal exceptions. Duplicate points count as unchanged. A skipped complete history window contributes no received points. Forecast counters include hourly and daily points. Location synchronization and snapshot metadata are excluded.
+
+The writer commits insert, update and unchanged counters with the corresponding data writes. A successful city is counted once. A failed storage transaction can leave received points without a committed outcome. Quota exhaustion is a distinct terminal status. If the collector process disappears, the next run reconciles abandoned sessions as interrupted. In that case the finish timestamp records detection.
+
+```sql
+SELECT run_id, pipeline_name, started_at, finished_at, status, records_received,
+       records_inserted, records_updated, records_unchanged, cities_succeeded, error_count
+FROM raw.ingestion_runs ORDER BY started_at DESC LIMIT 10;
+```
+
+Run `bash scripts/check-run-log.sh` to reproduce the acceptance checks. It provisions a new schema-only test database, exercises the collector with synthetic upstream fixtures and removes that test database on exit.

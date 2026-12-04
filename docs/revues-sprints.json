@@ -1,0 +1,58 @@
+[
+  {
+    "at": "2026-12-03T10:19:31.068369+00:00",
+    "task": "S0.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Reference documentee dans PROGRESS.md : controles Python, dbt et API sur le depot WSL."
+  },
+  {
+    "at": "2026-12-03T10:19:31.396025+00:00",
+    "task": "S0.1",
+    "action": "accept",
+    "actor": "superviseur",
+    "evidence": "Revue indépendante du 03/12/2026. make test : 15/15. docker compose run --rm dbt test : 5/5, aucun échec. GET /health : ok. GET /v1/weather/current : 20 villes distinctes. GET /api/v1/analytics/regional?day=2026-11-25 : 13 régions et 20 villes contributrices."
+  },
+  {
+    "at": "2026-12-03T10:25:07.743891+00:00",
+    "task": "S1.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "scripts/check-run-log.sh"
+  },
+  {
+    "at": "2026-12-03T10:26:07.130040+00:00",
+    "task": "S1.1",
+    "action": "accept",
+    "actor": "superviseur",
+    "evidence": "Contrôle indépendant via bash scripts/check-run-log.sh sur PostgreSQL jetable : neuf scénarios réussis. Conditions actuelles : 2 insertions, relance 2 inchangées, panne partielle 1 insertion et 1 erreur. Horodatages vérifiés, compteurs comparés aux tables. Quota, air, prévisions et historique vérifiés. Arrêt forcé non exercé."
+  },
+  {
+    "at": "2026-12-04T07:13:52.636861+00:00",
+    "task": "S1.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "make-quality-et-check-run-log-Angers"
+  },
+  {
+    "at": "2026-12-04T07:15:28.066884+00:00",
+    "task": "S1.2",
+    "action": "accept",
+    "actor": "revue_s12",
+    "evidence": "Revue indépendante du 04/12/2026 : make quality en conteneur et venv neufs, Ruff réussi, mypy sans erreur sur 11 fichiers, Pytest 15/15. bash scripts/check-run-log.sh réussi : Angers via --config, métadonnées et échantillon vérifiés en PostgreSQL jetable."
+  },
+  {
+    "at": "2026-12-04T07:24:23.319099+00:00",
+    "task": "S1.3",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "make quality : Ruff et mypy OK, 23 tests Pytest. check-run-log.sh : échec partiel, provenance et conservation en base pour quatre collecteurs après timeouts. Appels réels Open-Meteo pour Paris OK dans les quatre modes. Contrat dans docs/collectors.md."
+  },
+  {
+    "at": "2026-12-04T13:16:49.370212+00:00",
+    "task": "S1.3",
+    "action": "accept",
+    "actor": "revue_s12",
+    "evidence": "Revue indépendante : Ruff, mypy et 23 tests Pytest réussis. PostgreSQL jetable : quatre provenances contrôlées, quatre jeux valides conservés après trois timeouts par mode et échec partiel confirmé. Contrôles 429 et Retry-After sur réponses simulées."
+  }
+]

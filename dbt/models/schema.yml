@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: stg_locations
+    description: City identifiers and local timezones.
+    columns:
+      - name: location_id
+        tests: [unique, not_null]
+  - name: stg_weather_history
+    description: Hourly ERA5 temperatures in degrees Celsius at UTC validity instants.
+    columns:
+      - name: valid_at
+        tests: [not_null]
+      - name: location_id
+        tests:
+          - relationships:
+              to: ref('stg_locations')
+              field: location_id
+  - name: int_weather_daily
+    description: City-local calendar days aggregated from hourly ERA5 samples.
+  - name: mart_daily_weather
+    description: Daily temperature statistics with coverage counts and a DST-aware completeness flag.

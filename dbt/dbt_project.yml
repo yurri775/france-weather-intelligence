@@ -1,0 +1,13 @@
+name: france_weather
+version: '1.0'
+config-version: 2
+profile: france_weather
+models:
+  france_weather:
+    +materialized: view
+    staging:
+      +schema: staging
+    intermediate:
+      +schema: intermediate
+    marts:
+      +schema: analytics

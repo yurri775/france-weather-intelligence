@@ -1,0 +1,12 @@
+france_weather:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: postgres
+      port: 5432
+      user: weather_dbt
+      password: "{{ env_var('DBT_ENV_SECRET_PASSWORD') }}"
+      dbname: weather
+      schema: analytics
+      threads: 2

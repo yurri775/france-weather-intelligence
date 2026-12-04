@@ -1,0 +1,106 @@
+name: france-weather-intelligence
+services:
+  postgres:
+    image: postgres:16.13-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: weather
+      WEATHER_DBT_PASSWORD: ${WEATHER_DBT_PASSWORD:?Run bash scripts/init-env.sh}
+      POSTGRES_USER: weather_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run bash scripts/init-env.sh}
+      WEATHER_WRITER_PASSWORD: ${WEATHER_WRITER_PASSWORD:?Run bash scripts/init-env.sh}
+      WEATHER_READER_PASSWORD: ${WEATHER_READER_PASSWORD:?Run bash scripts/init-env.sh}
+    volumes:
+      - weather_pg16:/var/lib/postgresql/data
+      - ./migrations/001_weather.sql:/docker-entrypoint-initdb.d/001_weather.sql:ro
+      - ./migrations/002_forecast.sql:/docker-entrypoint-initdb.d/002_forecast.sql:ro
+      - ./migrations/003_api_budget.sql:/docker-entrypoint-initdb.d/003_api_budget.sql:ro
+      - ./migrations/004_weather_history.sql:/docker-entrypoint-initdb.d/004_weather_history.sql:ro
+      - ./migrations/005_air_quality.sql:/docker-entrypoint-initdb.d/005_air_quality.sql:ro
+      - ./migrations/006_dbt.sql:/docker-entrypoint-initdb.d/006_dbt.sql:ro
+      - ./migrations/007_ingestion_runs.sql:/docker-entrypoint-initdb.d/007_ingestion_runs.sql:ro
+    networks: [warehouse]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "weather_admin", "-d", "weather"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  dbt:
+    profiles: [tools]
+    image: ghcr.io/dbt-labs/dbt-postgres@sha256:37624cce09877ff03fd5f6b01355fdf5a3462a1b651d40d8b8edc1cf056eedf0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    working_dir: /project
+    user: "65532:65532"
+    environment:
+      DBT_ENV_SECRET_PASSWORD: ${WEATHER_DBT_PASSWORD:?Run bash scripts/init-env.sh}
+      DBT_PROFILES_DIR: /project
+      DBT_LOG_PATH: /tmp/logs
+      DBT_TARGET_PATH: /tmp/target
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    volumes:
+      - ./dbt:/project:ro
+    networks: [warehouse]
+
+  collector:
+    image: france-weather-intelligence-collector
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: ingestion/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: weather
+      PGUSER: weather_writer
+      PGPASSWORD: ${WEATHER_WRITER_PASSWORD:?Run bash scripts/init-env.sh}
+      PGCONNECT_TIMEOUT: "5"
+      OPEN_METEO_BUDGET_MINUTE: ${OPEN_METEO_BUDGET_MINUTE:-480}
+      OPEN_METEO_BUDGET_HOUR: ${OPEN_METEO_BUDGET_HOUR:-4000}
+      OPEN_METEO_BUDGET_DAY: ${OPEN_METEO_BUDGET_DAY:-8000}
+      OPEN_METEO_BUDGET_MONTH: ${OPEN_METEO_BUDGET_MONTH:-240000}
+    networks: [warehouse, egress]
+
+  api:
+    profiles: [live]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      PGHOST: postgres
+      PGDATABASE: weather
+      PGUSER: weather_reader
+      PGPASSWORD: "${WEATHER_READER_PASSWORD:?Run bash scripts/init-env.sh}"
+      PGCONNECT_TIMEOUT: "5"
+    networks: [warehouse, api_access]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=6).close()"]
+      interval: 10s
+      timeout: 8s
+      retries: 5
+
+  collector-live:
+    extends: collector
+    profiles: [live]
+    entrypoint: ["python", "-m", "ingestion.weather.watch"]
+    restart: unless-stopped
+    init: true
+
+volumes:
+  weather_pg16:
+
+networks:
+  warehouse:
+    internal: true
+  egress:
+  api_access:
