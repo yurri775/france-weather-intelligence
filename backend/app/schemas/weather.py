@@ -6,7 +6,8 @@ from typing import Annotated, Generic, Literal, TypeVar
 from fastapi import Path, Query
 from pydantic import BaseModel, ConfigDict, Field
 
-CityId = Annotated[str, Path(max_length=80, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")]
+CITY_ID_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+CityId = Annotated[str, Path(max_length=80, pattern=CITY_ID_PATTERN)]
 Freshness = Literal["fresh", "stale", "unavailable"]
 Reading = str | float | int | None
 Item = TypeVar("Item")

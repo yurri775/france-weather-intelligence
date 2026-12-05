@@ -45,6 +45,17 @@ bash scripts/start-airflow-weather.sh
 
 Open [Swagger](http://127.0.0.1:8001/docs) or [Paris current weather](http://127.0.0.1:8001/v1/weather/current/paris). Airflow schedules current conditions every ten minutes. See [the API guide](docs/api.md).
 
+## Local dashboard
+
+With the weather API running, use Node.js 20.9 or later in WSL.
+
+```sh
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open [Météo Intelligence · France](http://127.0.0.1:3000). The [frontend guide](frontend/README.md) includes the production build and browser verification.
+
 The [original specification](docs/cahier-des-charges.md) and [phase tracker](TASKS.md) describe the full project. Run the [dbt setup](docs/dbt.md) to enable regional temperature analytics.
 
 Track the active sprint task with `python3 scripts/sprint.py status` in WSL. Each task has an acceptance check and an independent reviewer. See the [sprint plan](docs/sprints.md).

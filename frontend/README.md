@@ -1,0 +1,35 @@
+# Météo Intelligence · France
+
+The dashboard reads the FastAPI warehouse API from the Next.js server. It includes the overview, city search and comparison, and city details with current conditions, forecasts, temperatures and air quality. Interactive maps show the monitored cities and link each marker to its city details.
+
+Run the commands below from the repository root in WSL. Node.js 20.9 or later and the working local weather API are required.
+
+```sh
+docker compose --profile live up -d --wait api
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open [the dashboard](http://127.0.0.1:3000). Set `WEATHER_API_URL` in `frontend/.env.local` if FastAPI uses a different address. The browser uses the Next.js site and Next.js calls the upstream API. Data requests read the warehouse and do not trigger external collection.
+
+The overview includes the compact Live Map and [/carte](http://127.0.0.1:3000/carte) provides the larger interactive map view, opening with topographic relief and EUMETSAT cloud cover. Every city marker links to its detail page and is keyboard accessible. MapLibre GL JS offers an OpenFreeMap street map, OpenTopoMap relief, a NASA GIBS satellite image from the previous UTC day, and an EUMETSAT infrared cloud overlay. These layers require no API key; they are imagery/data layers rather than a live Google satellite feed. Attribution is displayed in the map controls. Marker colors use the apparent temperature when available; each marker tooltip shows both air and apparent temperature from Open-Meteo.
+
+For a production build and the S5.1 verification, use the commands below. Playwright starts and stops its own production server unless `DASHBOARD_URL` points to a running instance. On a minimal WSL installation, Chromium also needs the Linux NSS, NSPR, ATK, AT-SPI, ALSA and X11 runtime libraries.
+
+```sh
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+npm --prefix frontend exec -- playwright install chromium --only-shell
+npm --prefix frontend run test:dashboard
+```
+
+Current weather cards show the API's data freshness and validity timestamp. Overview averages and rankings use the cities with recent observations. The daily trend comes from historical ERA5 data and identifies the number of cities covered. The air-quality index uses the available CAMS Europe estimates.
+
+## Visual assets
+
+The local outline `lib/france.json` contains the metropolitan rings extracted from Natural Earth 1:50m Admin 0 Countries v5.1.2. The coordinates retain their original order and are rounded to four decimal places. [Source data](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson) · [Public-domain terms](https://www.naturalearthdata.com/about/terms-of-use/)
+
+The built-in ImageGen tool generated the Paris blue-hour illustration, optimized as `public/paris-bleu.webp`. Prompt:
+
+> Use case: photorealistic-natural. A wide 2.4:1 background photograph for a French premium weather dashboard: a believable elevated view across the Seine and Paris at blue hour, with a low cloud ceiling, silvery blue cloud texture, a finely detailed distant Eiffel Tower positioned in the right third, and subtle amber streetlights reflected in the river. Documentary photography, deep navy blue at the left with quiet negative space for an overlay, gently brighter cool indigo on the right, no intense saturation. City low in frame, overcast sky occupies the upper half, natural texture and moody but legible exposure. Edge-to-edge image only, no typography, signage, UI, graphic overlays, or watermark.

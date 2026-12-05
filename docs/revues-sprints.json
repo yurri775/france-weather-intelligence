@@ -180,5 +180,40 @@
     "action": "accept",
     "actor": "revue_s32",
     "evidence": "Revue independante : check-api-v1.py, check-api.py et check-api-fixtures.sh codes 0 sur API reelle et base jetable. OpenAPI expose exactement 16 chemins GET attendus, dont 5 compatibles. SQL et HTTP Hauts-de-France : 2 villes, Lille puis Valenciennes en pagination, total conserve sur page vide ; q=ENCIEN ne retient que Valenciennes sur les 3 listes. Ville inactive exclue, donnees absentes signalees, ready 503 avant dbt, routes anciennes et nouvelles 503 apres retrait de la DB jetable. Aucun ecart bloquant."
+  },
+  {
+    "at": "2026-12-05T10:37:40.873146+00:00",
+    "task": "S4.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Nouvelle API comparaison, national, regional avec periode, extremes, pipeline et fraicheur. check-api-v1.py --scenario analytics compare au mart pour Lille/Marseille, 20 villes, 13 regions et extremes du 25 novembre. Fixture PostgreSQL isolee : equiparite conformes, pipeline partial/not_run, 4 etats de fraicheur et HTTP 503 des routes nouvelles et anciennes apres retrait de la DB. Controles S4.1 inchanges passent, Ruff/mypy 22 sources, Pytest 30, bash -n et git diff --check sans erreur."
+  },
+  {
+    "at": "2026-12-05T10:38:59.956692+00:00",
+    "task": "S4.2",
+    "action": "accept",
+    "actor": "revue_s42",
+    "evidence": "Revue independante : check-api-v1.py --scenario analytics, check-api-v1.py et check-api-fixtures.sh codes 0. SQL direct sur mart_daily_weather pour le 25/11 confirme 20 villes, 13 regions, moyenne 7,5375 C, minimum -1,6 C a Lille et maximum 17,2 C a Ajaccio. Comparaison, filtres, pagination, quatre statuts de fraicheur, egalites et HTTP 503 sur base jetable verifies. /ready, ponderation nationale et validation des parametres inspectes. Aucun ecart bloquant."
+  },
+  {
+    "at": "2026-12-05T11:06:15.196591+00:00",
+    "task": "S5.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Next.js 16 App Router avec accueil, recherche et comparaison, carte Natural Earth et fiches villes. npm lint, typecheck, build production et git diff --check OK. Trois tests Chromium sur build : Paris temperature, unite, source et horodatage egaux a FastAPI ; previsions 7 jours et 20 marqueurs ; mobile clavier, recherche sans accent, theme et comparaison avec cas invalide et ville inconnue. Chromium lance avec bibliotheques extraites en temporaire sur Kali."
+  },
+  {
+    "at": "2026-12-05T11:09:54.346392+00:00",
+    "task": "S5.1",
+    "action": "accept",
+    "actor": "revue_s42",
+    "evidence": "Revue independante : npm lint, typecheck, build Next.js 16.5.0, et 3 tests Chromium OK. Controle navigateur separe : accueil vers fiche de Paris et retour, 5,5 C et unite, source https://api.open-meteo.com/v1/forecast et datetime 2026-12-05T11:00:00Z identiques a FastAPI, affichage local 12:00. Carte 20 points, mobile a 390 px, recherche, clavier, theme, comparaison et ville introuvable verifies. Aucun ecart bloquant."
+  },
+  {
+    "at": "2026-12-05T11:46:24.074837+00:00",
+    "task": "S5.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Livrable Live Map sur /carte, navigation clavier, test Playwright 20 villes desktop/mobile. npm lint/typecheck/build passent; Playwright bloque avant lancement par bibliotheques Chromium Kali manquantes."
   }
 ]

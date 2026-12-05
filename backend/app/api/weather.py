@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
 
+from ..schemas.analytics import ComparisonFilters, WeatherComparison
 from ..schemas.weather import (
     AirQuality,
     AirQualityDetail,
@@ -68,6 +69,15 @@ def city_history(
     end: Annotated[date, Query(description="Last UTC date, inclusive")],
 ):
     return weather.city_history(city_id, start, end)
+
+
+@router.get(
+    "/api/v1/weather/compare", response_model=WeatherComparison,
+    tags=["Weather"], responses={404: {"model": ApiError, "description": "City not found"}},
+)
+def compare_weather(filters: Annotated[ComparisonFilters, Query()], response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return weather.compare_cities(filters.city_id, filters.bounds())
 
 
 @router.get("/api/v1/air-quality", response_model=AirQualityPage, tags=["Air quality"])

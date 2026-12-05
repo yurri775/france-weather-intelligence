@@ -131,6 +131,28 @@ def city_history(city_id: str, start: date, end: date):
     }
 
 
+def compare_cities(city_ids: list[str], bounds: tuple[date, date] | None):
+    start, end = bounds if bounds is not None else (None, None)
+    cities = repository.compare_cities(city_ids, start, end)
+    if len(cities) != len(city_ids):
+        found = {city["location_id"] for city in cities}
+        unknown = ", ".join(city_id for city_id in city_ids if city_id not in found)
+        raise HTTPException(404, "City not found: " + unknown)
+    now = datetime.now(UTC)
+    for city in cities:
+        current = None
+        if city["valid_at"] is not None:
+            current = {
+                "valid_at": city["valid_at"],
+                "retrieved_at": city["retrieved_at"],
+                "source": city["source"],
+                "temperature_c": city["temperature_c"],
+                "status": freshness(city["valid_at"], now, CURRENT_AGE),
+            }
+        city["current"] = current
+    return {"start": start, "end": end, "cities": cities}
+
+
 def air_point(row: dict[str, Any]):
     value = row["readings"].get("european_aqi")
     category = None

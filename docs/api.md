@@ -24,6 +24,12 @@ port 8001 on loopback and uses the PostgreSQL reader account.
 | `/api/v1/weather/forecast/{city_id}` | Latest stored hourly and daily forecast |
 | `/api/v1/air-quality` | Paged city estimates for the current UTC hour |
 | `/api/v1/air-quality/{city_id}` | A city's current estimate and three days of hourly CAMS values |
+| `/api/v1/weather/compare` | Current temperatures and optional daily ERA5 history for selected cities |
+| `/api/v1/analytics/national` | Temperature aggregates across covered cities |
+| `/api/v1/analytics/regional` | Temperature aggregates by region |
+| `/api/v1/analytics/extremes` | Cities tied for the lowest and highest temperatures |
+| `/api/v1/pipeline/status` | Latest attempt and last successful run for each data collector |
+| `/api/v1/data/freshness` | Freshness by active city and dataset |
 
 The three list routes return `items`, `total`, `limit` and `offset` in stable city ID order. `total` counts all cities matching the filters. Use `limit` from 1 to 100 (default 20), `offset` from 0 to 10,000 (default 0), `region` for an exact case-insensitive region name and `q` for a literal case-insensitive substring in the city name or ID. A page beyond the results has an empty list and keeps the total.
 
@@ -72,6 +78,24 @@ docker compose --profile live up -d --build --wait api
 python3 scripts/check-api.py --air-quality
 ```
 
-## Regional temperature statistics
+## City comparison and historical temperature statistics
 
-`GET /api/v1/analytics/regional?day=2026-11-25` reads the regional dbt mart. Each city's complete daily mean has equal weight. The response includes the number of contributing cities and their temperature range. A date with no eligible city returns an empty list. See [dbt setup](dbt.md).
+Repeat `city_id` for two to ten distinct active cities in the comparison. The response follows the requested city order. Each city includes its latest modeled temperature with source, validity and freshness. Set `day` or both `start` and `end` to include ERA5 daily temperatures, coverage, departures from regional means and anomalies. The current snapshot is null for a city awaiting measurements. Historical dates without rows are omitted.
+
+The national, regional and extremes routes require `day` or an inclusive `start` and `end` range of up to 31 local calendar days. Temperatures ending in `_c` are in degrees Celsius. The historical aggregates include days with full hourly ERA5 temperature coverage. Each covered city contributes equally to the national mean. Regional results can be filtered by exact region name, ignoring case. Regions or dates without eligible cities return an empty list.
+
+Extremes default to national scope. Set `scope=regional` for all regions, or supply `region` for a single region. Filter either scope with `extreme=coldest` or `extreme=hottest`. Each tied city has its own row. [dbt models](dbt.md)
+
+```sh
+curl 'http://127.0.0.1:8001/api/v1/weather/compare?city_id=lille&city_id=marseille&day=2026-11-25'
+curl 'http://127.0.0.1:8001/api/v1/analytics/national?start=2026-11-25&end=2026-11-27'
+curl 'http://127.0.0.1:8001/api/v1/analytics/extremes?day=2026-11-25&scope=regional'
+```
+
+## Pipeline status and freshness
+
+The pipeline status response contains one row per collector, with the latest attempt, its duration, record counts and the last success. The summary is degraded when a collector is partial, failed, interrupted, quota-limited or has never run. A running collector keeps the summary healthy when it has a previous success and the other collectors are healthy.
+
+The freshness route supports `city_id`, `dataset` and `status` filters. It returns items ordered by city ID and dataset with `limit` (1 to 100, default 100) and `offset` (0 to 10,000). The counts for fresh, stale, future and missing cover all filtered rows before pagination. A missing timestamp has a null age. Age and the configured maximum are both in minutes. [Freshness definitions](dbt.md)
+
+Run `python3 scripts/check-api-v1.py --scenario analytics` to compare the HTTP responses with the deployed marts. `bash scripts/check-api-fixtures.sh` exercises the degraded states and 503 behavior in an isolated warehouse.
