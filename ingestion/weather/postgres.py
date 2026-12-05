@@ -36,18 +36,29 @@ def sync_locations(database, cities):
         """, cities)
 
 
-def store_sample(database, city_id, valid_at, interval, values):
+def store_sample(database, city_id, valid_at, interval, values, retrieved_at: datetime):
+    key = (city_id, datetime.fromisoformat(valid_at), SOURCE)
+    readings = Jsonb(values)
     with database.transaction():
         result = database.execute("""
             INSERT INTO raw.weather_current
                 (location_id, valid_at, source, interval_seconds, retrieved_at, readings)
             VALUES (%s, %s, %s, %s, %s, %s)
             ON CONFLICT (location_id, valid_at, source) DO NOTHING
-        """, (
-            city_id, datetime.fromisoformat(valid_at), SOURCE, interval,
-            datetime.now(UTC), Jsonb(values),
-        ))
-        return result.rowcount
+        """, (*key, interval, retrieved_at, readings))
+        if result.rowcount:
+            return 1, 0
+        revision = database.execute("""
+            UPDATE raw.weather_current
+            SET interval_seconds = %(interval)s, retrieved_at = %(retrieved_at)s, readings = %(readings)s
+            WHERE (location_id, valid_at, source) = (%(city_id)s, %(valid_at)s, %(source)s)
+              AND retrieved_at < %(retrieved_at)s
+              AND (interval_seconds, readings) IS DISTINCT FROM (%(interval)s, %(readings)s::jsonb)
+        """, {
+            "city_id": key[0], "valid_at": key[1], "source": key[2],
+            "interval": interval, "retrieved_at": retrieved_at, "readings": readings,
+        })
+        return 0, revision.rowcount
 
 
 def main(argv: list[str] | None = None, *, raise_on_quota=False, run_id: UUID | None = None):
@@ -107,6 +118,7 @@ def main(argv: list[str] | None = None, *, raise_on_quota=False, run_id: UUID | 
                         received = len(hours) + len(days)
                     else:
                         valid_at, interval, values = client.current(city)
+                        retrieved_at = datetime.now(UTC)
                         received = 1
                 except QuotaExceeded:
                     LOG.info("quota_stop run_id=%s", run.id)
@@ -124,21 +136,23 @@ def main(argv: list[str] | None = None, *, raise_on_quota=False, run_id: UUID | 
                     elif args.forecast:
                         added = store_forecast(database, city, hours, days)
                     else:
-                        added = store_sample(database, city["id"], valid_at, interval, values)
+                        added, updated = store_sample(
+                            database, city["id"], valid_at, interval, values, retrieved_at,
+                        )
                     run.written(received, added, updated)
                     run.city_finished(True)
             totals = database.execute("""
-                SELECT records_inserted + records_updated FROM raw.ingestion_runs WHERE run_id = %s
+                SELECT records_inserted, records_updated FROM raw.ingestion_runs WHERE run_id = %s
             """, (run.id,)).fetchone()
             if totals is None:
                 raise ValueError(f"Missing ingestion run: {run.id}")
-            inserted = totals[0]
+            inserted, revised = totals
         if dates:
             LOG.info("history_start=%s history_end=%s windows_skipped=%s", *dates, skipped)
         if args.air_quality:
-            LOG.info("cities=%s written=%s failed=%s", len(cities), inserted, failed)
+            LOG.info("cities=%s written=%s failed=%s", len(cities), inserted + revised, failed)
         else:
-            LOG.info("cities=%s inserted=%s failed=%s", len(cities), inserted, failed)
+            LOG.info("cities=%s inserted=%s revised=%s failed=%s", len(cities), inserted, revised, failed)
         return int(failed > 0)
     except QuotaExceeded as exc:
         LOG.warning("%s", exc)

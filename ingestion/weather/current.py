@@ -187,7 +187,7 @@ def collect(cities, database, client):
         )
     """)
     errors = 0
-    inserted = 0
+    written = 0
     for city in cities:
         try:
             timestamp, interval, readings = client.current(city)
@@ -198,13 +198,19 @@ def collect(cities, database, client):
         with database:
             cursor = database.execute("""
                 INSERT INTO weather_current VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(city_id, valid_at, source) DO NOTHING
+                ON CONFLICT(city_id, valid_at, source) DO UPDATE SET
+                    interval_seconds = excluded.interval_seconds,
+                    retrieved_at = excluded.retrieved_at,
+                    readings = excluded.readings
+                WHERE weather_current.retrieved_at < excluded.retrieved_at
+                  AND (weather_current.interval_seconds IS NOT excluded.interval_seconds
+                       OR weather_current.readings IS NOT excluded.readings)
             """, (
                 city["id"], timestamp, SOURCE, interval,
                 datetime.now(UTC).isoformat(), json.dumps(readings, allow_nan=False),
             ))
-            inserted += cursor.rowcount
-    LOG.info("cities=%s inserted=%s failed=%s", len(cities), inserted, errors)
+            written += cursor.rowcount
+    LOG.info("cities=%s written=%s failed=%s", len(cities), written, errors)
     return errors
 
 

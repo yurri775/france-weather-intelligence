@@ -9,7 +9,8 @@ docker compose exec -T postgres pg_dump -U weather_admin --schema-only --schema=
     --exclude-table=raw.ingestion_runs weather |
     docker compose exec -T postgres psql -X -q -v ON_ERROR_STOP=1 -U weather_admin -d "$database"
 docker compose exec -T postgres psql -X -q -U weather_admin -d "$database" < migrations/007_ingestion_runs.sql
-docker compose run -T --rm --build -e PGDATABASE="$database" -e PYTHONPATH=/app \
+docker compose exec -T postgres psql -X -q -U weather_admin -d "$database" < migrations/010_current_revisions.sql
+docker compose run -T --rm --no-deps --build -e PGDATABASE="$database" -e PYTHONPATH=/app \
     -v "$PWD/ingestion/tests/check_run_log.py:/tmp/check_run_log.py:ro" \
     --entrypoint python collector /tmp/check_run_log.py
 
@@ -22,7 +23,7 @@ if [[ ${1:-} == --lifecycle ]]; then
         docker compose exec -T postgres psql -X -Atq -v ON_ERROR_STOP=1 -U weather_admin -d "$fixture_db" "$@"
     }
     run_lifecycle() {
-        docker compose run -T --rm -e PGDATABASE="$fixture_db" -e PYTHONPATH=/app \
+        docker compose run -T --rm --no-deps -e PGDATABASE="$fixture_db" -e PYTHONPATH=/app \
             -v "$PWD/ingestion/tests/check_s14.py:/tmp/check_s14.py:ro" \
             --entrypoint python collector /tmp/check_s14.py "$@"
     }

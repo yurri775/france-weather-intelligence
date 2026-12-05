@@ -10,7 +10,7 @@ from unittest.mock import patch
 import psycopg
 
 from ingestion.weather.current import CONFIG
-from ingestion.weather.postgres import main
+from ingestion.weather.postgres import main, store_sample
 from ingestion.weather.quota import QuotaExceeded
 
 FIELDS = """status, records_received, records_inserted, records_updated,
@@ -90,6 +90,25 @@ def check():
                ("success", 2, 2, 0, 0, 2, 0), "weather_current", 2)
         verify(db, test_args, fixture, [sample, sample], 0,
                ("success", 2, 0, 0, 2, 2, 0), "weather_current", 2)
+        before_revision = db.execute("""
+            SELECT retrieved_at FROM raw.weather_current WHERE location_id = 'paris' AND valid_at = %s
+        """, (stamp,)).fetchone()[0]
+        revised = (stamp, 900, {"temperature_2m": 10.4, "apparent_temperature": 7.8})
+        verify(db, ["--city", "paris"], fixture, [revised], 0,
+               ("success", 1, 0, 1, 0, 1, 0), "weather_current", 2)
+        saved = db.execute("""
+            SELECT readings, retrieved_at FROM raw.weather_current
+            WHERE location_id = 'paris' AND valid_at = %s
+        """, (stamp,)).fetchone()
+        assert saved[0] == revised[2] and saved[1] > before_revision
+        verify(db, ["--city", "paris"], fixture, [revised], 0,
+               ("success", 1, 0, 0, 1, 1, 0), "weather_current", 2)
+        assert store_sample(db, "paris", *sample, retrieved_at=datetime(2026, 1, 1, tzinfo=UTC)) == (0, 0)
+        assert db.execute("""
+            SELECT readings, retrieved_at FROM raw.weather_current
+            WHERE location_id = 'paris' AND valid_at = %s
+        """, (stamp,)).fetchone() == saved
+        print("Current revision verified: updated both temperatures once, retained one row and rejected an older write.")
         verify(db, test_args, fixture, [("2026-01-01T11:00:00+00:00", *sample[1:]), ValueError("fixture")], 1,
                ("partial", 1, 1, 0, 0, 1, 1), "weather_current", 3)
         verify(db, test_args, fixture, [QuotaExceeded("fixture")], 3,

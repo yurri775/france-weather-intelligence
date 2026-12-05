@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import unittest
 from contextlib import closing
@@ -43,6 +44,21 @@ class CurrentTests(unittest.TestCase):
             self.assertEqual(collect(cities, database, client), 0)
             rows = database.execute("SELECT COUNT(*) FROM weather_current").fetchone()
             self.assertEqual(rows, (2,))
+
+    def test_revision_replaces_same_current_sample(self):
+        cities = load_cities(CONFIG)[:1]
+        client = Mock()
+        stamp, interval, first = validate(sample())
+        revised = {**first, "temperature_2m": 10.4, "apparent_temperature": 7.8}
+        client.current.side_effect = [(stamp, interval, first), (stamp, interval, revised), (stamp, interval, revised)]
+        with closing(sqlite3.connect(":memory:")) as database:
+            self.assertEqual(collect(cities, database, client), 0)
+            self.assertEqual(collect(cities, database, client), 0)
+            rows = database.execute("SELECT readings, retrieved_at FROM weather_current").fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(json.loads(rows[0][0]), revised)
+            self.assertEqual(collect(cities, database, client), 0)
+            self.assertEqual(database.execute("SELECT readings, retrieved_at FROM weather_current").fetchall(), rows)
 
     @patch("ingestion.weather.current.http.client.HTTPSConnection")
     def test_long_retry_after_skips_further_calls(self, connection):

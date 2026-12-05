@@ -21,6 +21,7 @@ services:
       - ./migrations/007_ingestion_runs.sql:/docker-entrypoint-initdb.d/007_ingestion_runs.sql:ro
       - ./migrations/008_dbt_sources.sql:/docker-entrypoint-initdb.d/008_dbt_sources.sql:ro
       - ./migrations/009_dbt_operations.sql:/docker-entrypoint-initdb.d/009_dbt_operations.sql:ro
+      - ./migrations/010_current_revisions.sql:/docker-entrypoint-initdb.d/010_current_revisions.sql:ro
     networks: [warehouse]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "weather_admin", "-d", "weather"]

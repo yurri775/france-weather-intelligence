@@ -13,6 +13,16 @@ The initialization script creates an ignored `.env` with three independent passw
 
 The initial SQL migration runs when the PostgreSQL volume is empty. The admin owns the schema, the writer can synchronize locations and insert samples, and the reader can query both tables. Date columns use `timestamptz`. The current sample key includes location, validity time and source.
 
+## Current-condition revisions
+
+Open-Meteo can revise values for the same validity time. The collector updates the stored sample when a newer retrieval changes its readings or interval. The validity time and source stay fixed. Identical responses retain the same row and retrieval timestamp. The journal counts revised rows separately from inserts and unchanged samples.
+
+Apply migration 010 to an existing warehouse before using the updated collector. Fresh volumes apply it during initialization.
+
+```sh
+docker compose exec -T postgres psql -X -U weather_admin -d weather < migrations/010_current_revisions.sql
+```
+
 ## Inspect data
 
 ```sh
@@ -141,7 +151,7 @@ docker compose build collector
 bash scripts/start-airflow-weather.sh
 ```
 
-Each PostgreSQL collector invocation creates a distinct run after argument validation and database connection. `records_received` counts validated weather points handed to storage. An upstream exception with no valid points increments `error_count`. The latter counts failed city operations and terminal exceptions. Duplicate points count as unchanged. A skipped complete history window contributes no received points. Forecast counters include hourly and daily points. Location synchronization and snapshot metadata are excluded.
+Each PostgreSQL collector invocation creates a distinct run after argument validation and database connection. `records_received` counts validated weather points handed to storage. An upstream exception with no valid points increments `error_count`. The latter counts failed city operations and terminal exceptions. Identical repeat points count as unchanged. Current readings revised by the source count as updates. A skipped complete history window contributes no received points. Forecast counters include hourly and daily points. Location synchronization and snapshot metadata are excluded.
 
 The writer commits insert, update and unchanged counters with the corresponding data writes. A successful city is counted once. A failed storage transaction can leave received points without a committed outcome. Quota exhaustion is a distinct terminal status. If the collector process disappears, the next run reconciles abandoned sessions as interrupted. In that case the finish timestamp records detection.
 

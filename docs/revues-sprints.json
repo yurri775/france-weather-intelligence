@@ -215,5 +215,26 @@
     "action": "submit",
     "actor": "developpeur",
     "evidence": "Livrable Live Map sur /carte, navigation clavier, test Playwright 20 villes desktop/mobile. npm lint/typecheck/build passent; Playwright bloque avant lancement par bibliotheques Chromium Kali manquantes."
+  },
+  {
+    "at": "2026-12-05T14:50:01.513221+00:00",
+    "task": "S5.2",
+    "action": "reject",
+    "actor": "revue_s52",
+    "evidence": "Revue independante de cd56dee : lint, types, build, Playwright 4/4. Tests de clic/tap reels : 19/20 sur 1280 et 19/20 sur 390. Ajaccio est masque par le credit OpenTopoMap ; Valenciennes recouvre le centre de Lille sur mobile. Clavier valide a deux tailles. Filtres regionaux, couche AQI et carte GeoJSON locale demandes par le cahier absents."
+  },
+  {
+    "at": "2026-12-05T14:54:30.022486+00:00",
+    "task": "S5.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Version corrigee : filtre regional, selection temperature/ressenti/EAQI et carte locale Natural Earth. Credits deplaces et marqueurs voisins espaces pour Ajaccio et Lille. Lint, typecheck, build et Playwright 4/4 sur une copie isolee ; clics Ajaccio et Lille, liens des 20 villes, clavier, filtres, EAQI et retour de la carte locale verifies."
+  },
+  {
+    "at": "2026-12-05T14:56:26.256227+00:00",
+    "task": "S5.2",
+    "action": "accept",
+    "actor": "revue_s52",
+    "evidence": "Revue independante de la version corrigee : 20/20 clics a 1280x900 et 20/20 taps tactiles a 390x844 avec URL et H1 exacts. Valenciennes accessible par Entree dans les deux tailles. Filtre Hauts-de-France : Lille et Valenciennes ; 40 EAQI a Lille conforme a FastAPI ; 3 contours et 2 marqueurs en carte locale filtree, clavier valide. Paris 5,9 C / ressenti 3,1 C au meme horodatage que FastAPI. Lint, TypeScript et git diff --check OK."
   }
 ]

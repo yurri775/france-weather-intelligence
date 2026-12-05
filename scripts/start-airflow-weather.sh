@@ -14,7 +14,8 @@ docker compose up -d --wait postgres
 docker compose exec -T postgres psql -X -U weather_admin -d weather \
     -f /docker-entrypoint-initdb.d/006_dbt.sql \
     -f /docker-entrypoint-initdb.d/008_dbt_sources.sql \
-    -f /docker-entrypoint-initdb.d/009_dbt_operations.sql
+    -f /docker-entrypoint-initdb.d/009_dbt_operations.sql \
+    -f /docker-entrypoint-initdb.d/010_current_revisions.sql
 docker compose --profile legacy stop collector-live
 "${airflow_compose[@]}" up -d --build --wait --wait-timeout 180
 

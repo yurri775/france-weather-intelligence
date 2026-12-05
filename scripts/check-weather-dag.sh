@@ -41,14 +41,14 @@ for record in "${runs[@]}"; do
     [[ "$airflow_state" == success && "$warehouse_id" =~ ^[0-9a-f-]{36}$ ]]
     summary=$(warehouse_sql -v id="$warehouse_id" <<'SQL'
 SELECT status, cities_requested, cities_succeeded, records_received, records_inserted,
-       records_unchanged, error_count
+       records_updated, records_unchanged, error_count
 FROM raw.ingestion_runs
 WHERE run_id = :'id'::uuid AND pipeline_name = 'weather_current_ingestion';
 SQL
 )
-    IFS='|' read -r status requested succeeded received inserted unchanged errors <<< "$summary"
+    IFS='|' read -r status requested succeeded received inserted revised unchanged errors <<< "$summary"
     [[ "$status" == success && "$requested" -gt 0 && "$requested" -eq "$succeeded" ]]
-    [[ "$received" -eq "$requested" && "$received" -eq $((inserted + unchanged)) && "$errors" -eq 0 ]]
+    [[ "$received" -eq "$requested" && "$received" -eq $((inserted + revised + unchanged)) && "$errors" -eq 0 ]]
     if [[ ${EXPECT_DBT:-0} == 1 ]]; then
         verified=$(airflow_sql -v id="$airflow_id" -v warehouse_id="$warehouse_id" <<'SQL'
 SELECT count(*)
@@ -69,8 +69,8 @@ SQL
         printf '%s\n' 'Collect -> dbt run -> dbt validation succeeded with the same ingestion UUID.'
     fi
     observed_unchanged=$((observed_unchanged + unchanged))
-    printf '%s -> %s : %s cities, %s inserted, %s unchanged\n' \
-        "$airflow_id" "$warehouse_id" "$succeeded" "$inserted" "$unchanged"
+    printf '%s -> %s : %s cities, %s inserted, %s revised, %s unchanged\n' \
+        "$airflow_id" "$warehouse_id" "$succeeded" "$inserted" "$revised" "$unchanged"
 done
 if [[ ${EXPECT_UNCHANGED:-0} == 1 ]]; then
     [[ "$observed_unchanged" -gt 0 ]]

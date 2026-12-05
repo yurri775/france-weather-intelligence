@@ -16,7 +16,10 @@ BEGIN
     END IF;
     IF NOT has_table_privilege('weather_reader', 'raw.weather_current', 'SELECT')
        OR has_table_privilege('weather_reader', 'raw.weather_current', 'INSERT,UPDATE,DELETE')
-       OR has_table_privilege('weather_writer', 'raw.weather_current', 'UPDATE,DELETE') THEN
+       OR has_any_column_privilege('weather_reader', 'raw.weather_current', 'UPDATE')
+       OR has_table_privilege('weather_writer', 'raw.weather_current', 'UPDATE,DELETE')
+       OR has_column_privilege('weather_writer', 'raw.weather_current', 'valid_at', 'UPDATE')
+       OR NOT has_column_privilege('weather_writer', 'raw.weather_current', 'readings', 'UPDATE') THEN
         RAISE EXCEPTION 'Unexpected warehouse privileges';
     END IF;
 END $$;

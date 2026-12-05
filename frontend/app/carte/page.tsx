@@ -3,10 +3,12 @@ import { Notice } from "../../components/weather-ui";
 import { loadOverview, value } from "../../lib/weather";
 
 export default async function LiveMapPage() {
-  const [cityResult, currentResult] = await loadOverview();
+  const [cityResult, currentResult, airResult] = await loadOverview();
   const cities = value(cityResult)?.items ?? [];
   const observations = value(currentResult)?.items ?? [];
   const byCity = new Map(observations.map((observation) => [observation.location_id, observation]));
+
+  const air = new Map((value(airResult)?.items ?? []).map((sample) => [sample.location_id, sample]));
 
   return (
     <>
@@ -17,7 +19,7 @@ export default async function LiveMapPage() {
       {cityResult.kind !== "ok" || currentResult.kind !== "ok" ? (
         <Notice error>Connexion à l’API météo indisponible. Réessaie depuis cette page.</Notice>
       ) : (
-        <FranceMap cities={cities} current={byCity} live />
+        <FranceMap cities={cities} current={byCity} air={air} live />
       )}
     </>
   );

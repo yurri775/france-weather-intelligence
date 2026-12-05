@@ -79,6 +79,17 @@ test("Live Map exposes all city links, temperature and weather layers on desktop
   await expect.poll(() => pins.evaluateAll((elements) => elements.map((element) => element.getAttribute("href"))))
     .toEqual(expectedLinks);
   await expect(map.locator(".map-pin[href='/villes/paris']")).toHaveAttribute("aria-label", /ressenti/);
+  await page.getByLabel("Région", { exact: true }).selectOption("Hauts-de-France");
+  await expect(map.locator(".map-pin:visible")).toHaveCount(2);
+  await page.getByLabel("Indicateur", { exact: true }).selectOption("air");
+  await expect(map.locator(".map-pin[href='/villes/lille']")).toHaveAttribute("aria-label", /EAQI/);
+  await page.getByRole("button", { name: "Carte locale", exact: true }).click();
+  await expect(page.getByLabel("Carte locale des villes suivies")).toBeVisible();
+  await expect(map.locator(".map-pin:visible")).toHaveCount(2);
+  await page.getByRole("button", { name: "Fonds interactifs", exact: true }).click();
+  await page.getByLabel("Région", { exact: true }).selectOption("");
+  await page.getByLabel("Indicateur", { exact: true }).selectOption("apparent");
+  await expect(map.locator(".map-pin:visible")).toHaveCount(cities.length);
   await expect(page.getByRole("button", { name: "Relief" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Nuages" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Relief" }).click();
@@ -97,12 +108,19 @@ test("Live Map exposes all city links, temperature and weather layers on desktop
   await expect(page).toHaveURL(/\/villes\/[^/]+$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
+  await page.goto("/carte");
+  await map.locator(".map-pin[href='/villes/ajaccio']").click();
+  await expect(page).toHaveURL(/\/villes\/ajaccio$/);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/carte");
   await expect(map).toBeVisible();
   await expect(pins).toHaveCount(cities.length);
   await expect.poll(() => pins.evaluateAll((elements) => elements.map((element) => element.getAttribute("href"))))
     .toEqual(expectedLinks);
+  await map.locator(".map-pin[href='/villes/lille']").click();
+  await expect(page).toHaveURL(/\/villes\/lille$/);
+  await page.goto("/carte");
   await pins.nth(19).focus();
   await expect(pins.nth(19)).toBeFocused();
   await page.keyboard.press("Enter");
