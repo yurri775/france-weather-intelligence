@@ -142,3 +142,9 @@ dbt passed 19 views and 48 data tests in the local warehouse and on a disposable
 During a brief one-minute test, two initial scheduled runs failed at dbt startup due to CLI option placement. After the fix, the automatic runs at 09:30 and 09:31 UTC completed collection, transformation and validation with ingestion UUIDs 4f3e9004-c51c-447b-869c-9e0015fec28e and cbb856b8-7e28-47f0-9bf4-15f16147c391. The runs processed 20 cities each with no duplicate samples. The ten-minute cadence was restored and confirmed after a restart.
 
 The PostgreSQL materialization now replaces views in place. The regional API returned 13 regions and 20 cities in all 117 and 134 developer requests and 106 independent reviewer requests during three dbt builds. The weather API passed for all 20 cities. Ruff, mypy on 13 source files and all 30 Pytest tests passed.
+
+## S4.1 · City, weather and air-quality API
+
+Accepted by reviewer revue_s32 on 2026-12-05. Exposed the eight canonical city, weather and air-quality endpoints and added the warehouse readiness probe. List responses use stable city ID order with region and city-name or ID filters. Canonical weather responses include units and freshness or historical coverage. The five original readings endpoints retain their response shapes.
+
+The reviewer reproduced both HTTP checks on the populated warehouse and verified the exact set of 16 GET paths in OpenAPI. Independent SQL and HTTP requests matched Lille and Valenciennes for Hauts-de-France on all three lists. Two one-item pages and an empty third page retained the correct total. The disposable warehouse and second API container verified missing and inactive cities, readiness before dbt and HTTP 503 after withdrawal of the test database. Ruff, mypy on 19 source files and all 30 Pytest tests passed.

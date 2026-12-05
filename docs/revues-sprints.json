@@ -166,5 +166,19 @@
     "action": "accept",
     "actor": "revue_s32",
     "evidence": "Revue independante : dbt build 67 PASS, 19 vues et 48 tests. Source freshness : 4 PASS, docs HTML statiques generees. Base jetable : erreur ERROR STALE sur la source des conditions actuelles puis PASS, cas partial et fresh/missing/future verifies. Airflow 09:30 et 09:31 UTC : trois etapes reussies avec le meme UUID par cycle, 20 villes, zero doublon et cadence 10 min retablie. SQL independant : quatre pipelines conformes au journal et 80 lignes de fraicheur, lecture weather_reader. API regionale : 106/106 reponses avec 13 regions et 20 villes pendant build. Aucun ecart bloquant."
+  },
+  {
+    "at": "2026-12-05T09:49:42.420464+00:00",
+    "task": "S4.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "OpenAPI verifie : 8 routes /api/v1 villes, meteo et air, /ready et 5 routes /v1 compatibles. check-api-v1.py valide les filtres region/q, pages stables, bornes, erreurs 404/422 et reponses sur 20 villes. check-api.py valide les anciennes routes sur 20 villes. check-api-fixtures.sh valide ville sans releve et ville inactive, /health 200 et /ready 503 avant dbt, puis 503 sur API ancienne/nouvelle apres suppression de la base jetable. Ruff, mypy sur 19 fichiers, 30 tests Python et diff --check passent."
+  },
+  {
+    "at": "2026-12-05T09:51:19.219214+00:00",
+    "task": "S4.1",
+    "action": "accept",
+    "actor": "revue_s32",
+    "evidence": "Revue independante : check-api-v1.py, check-api.py et check-api-fixtures.sh codes 0 sur API reelle et base jetable. OpenAPI expose exactement 16 chemins GET attendus, dont 5 compatibles. SQL et HTTP Hauts-de-France : 2 villes, Lille puis Valenciennes en pagination, total conserve sur page vide ; q=ENCIEN ne retient que Valenciennes sur les 3 listes. Ville inactive exclue, donnees absentes signalees, ready 503 avant dbt, routes anciennes et nouvelles 503 apres retrait de la DB jetable. Aucun ecart bloquant."
   }
 ]
