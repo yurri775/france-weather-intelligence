@@ -54,5 +54,117 @@
     "action": "accept",
     "actor": "revue_s12",
     "evidence": "Revue indépendante : Ruff, mypy et 23 tests Pytest réussis. PostgreSQL jetable : quatre provenances contrôlées, quatre jeux valides conservés après trois timeouts par mode et échec partiel confirmé. Contrôles 429 et Retry-After sur réponses simulées."
+  },
+  {
+    "at": "2026-12-04T14:21:38.978299+00:00",
+    "task": "S1.4",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "make quality : Ruff, mypy et 24 tests réussis. check-run-log.sh --lifecycle : deux collecteurs, un seul appel, délai puis reprise. Arrêt brutal après 336 points, 48 points récupérés. Rétention sur base jetable : 384 supprimés, un récent conservé, seconde exécution zéro."
+  },
+  {
+    "at": "2026-12-04T14:24:26.146893+00:00",
+    "task": "S1.4",
+    "action": "accept",
+    "actor": "revue_s14",
+    "evidence": "Revue indépendante : Ruff, mypy et 24 tests réussis. Sous quota réduit un seul appel pour deux clients, reprise après expiration simulée. Arrêt brutal : 336 points préservés, 48 manquants repris. Rétention jetable : 384 anciennes lignes supprimées, une récente conservée, répétition zéro."
+  },
+  {
+    "at": "2026-12-04T14:49:45.488203+00:00",
+    "task": "S2.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "bash scripts/check-airflow.sh réussi avec volumes neufs : 3.4.0, migration PostgreSQL, API et ordonnanceur et lecteur de DAGs sains, API liée à 127.0.0.1 et réponse 401 sans identifiants, processus non-root, zéro capacité et aucun socket Docker. make test : 15 tests réussis."
+  },
+  {
+    "at": "2026-12-04T14:52:26.769988+00:00",
+    "task": "S2.1",
+    "action": "accept",
+    "actor": "revue_s14",
+    "evidence": "Revue indépendante : bash scripts/check-airflow.sh réussi sur volumes neufs. Airflow 3.4.0 et migration PostgreSQL validés, API locale avec 401 sans identifiants, scheduler et processeur DAG sains. Les quatre conteneurs tournent sans root, capacités ou socket Docker. Nettoyage des volumes de test vérifié."
+  },
+  {
+    "at": "2026-12-04T19:57:05.763785+00:00",
+    "task": "S2.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Deux déclenchements Airflow réels consécutifs le 04/12/2026 à 20 h 54 et 20 h 55 Paris. check-weather-dag.sh 2026-12-04T19:55:00Z : liens vers ingestion_runs, 20 villes et 20 lignes inchangées chacun, zéro doublon, ancien collecteur arrêté. La cadence normale de 10 min est active. Ruff, mypy, 24 Pytest et intégration PostgreSQL réussis."
+  },
+  {
+    "at": "2026-12-04T19:58:09.236510+00:00",
+    "task": "S2.2",
+    "action": "accept",
+    "actor": "revue_s22",
+    "evidence": "Revue indépendante : check-weather-dag.sh au 2026-12-04T19:55:00Z réussi. Deux succès planifiés consécutifs, chacun lié à une ligne ingestion_runs de 20 villes, 20 valeurs inchangées et zéro erreur. Zéro doublon, ancien collecteur arrêté, un seul scheduler Airflow actif, cadence de 10 minutes restaurée."
+  },
+  {
+    "at": "2026-12-04T20:09:04.759033+00:00",
+    "task": "S2.3",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Quatre DAGs actifs et zéro erreur import. check-additional-weather-dags.sh s23-20261204 paris 2026-10-27 : horizons 3500 et 1440 points pour 20 villes, 24 points ERA5 ajoutés puis zéro sur relance. Relu après redémarrage des deux PostgreSQL et du scheduler; API validée. Quota partagé et reprise testés par check-run-log.sh --lifecycle, arrêt sans retry vérifié par simulation. Ruff, mypy et 30 tests passent."
+  },
+  {
+    "at": "2026-12-04T20:10:35.696520+00:00",
+    "task": "S2.3",
+    "action": "accept",
+    "actor": "revue_s22",
+    "evidence": "Revue indépendante réussie. Quatre DAGs actifs et zéro erreur. Après redémarrage : 3500 points de prévisions, 1440 de qualité air, 24 points ERA5 à Paris le 27 octobre et zéro téléchargement à la relance. API 20 villes vérifiée. Arrêt sans retry sur quota et fenêtres de dates validés."
+  },
+  {
+    "at": "2026-12-04T20:21:56.089390+00:00",
+    "task": "S2.4",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Test Airflow jetable réussi : six imports, une ville obsolète, exactement deux tentatives puis alerte visible. Une donnée fraîche rend le contrôle suivant vert et ignore alerte. Aperçu 90 jours : une ligne ancienne sur deux et aucune écriture. En local 20 villes saines et aperçu zéro. Ruff, mypy sur 12 sources et 30 tests passent."
+  },
+  {
+    "at": "2026-12-04T20:25:14.302650+00:00",
+    "task": "S2.4",
+    "action": "accept",
+    "actor": "revue_s22",
+    "evidence": "Revue indépendante réussie sur pile et base jetables. Six DAGs importés, deux tentatives échouées puis alerte et diagnostic visibles, reprise verte après donnée fraîche. Rapport rétention : une ligne ancienne signalée sur deux, deux conservées. Rôle lecteur et transaction en lecture seule vérifiés."
+  },
+  {
+    "at": "2026-12-04T20:37:40.012119+00:00",
+    "task": "S3.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "dbt"
+  },
+  {
+    "at": "2026-12-04T20:39:38.055435+00:00",
+    "task": "S3.1",
+    "action": "accept",
+    "actor": "revue_s22",
+    "evidence": "Revue independante : dbt build reel et en base jetable, 12 vues et 25 tests, 37 PASS, 0 WARN/ERROR/SKIP. Fixtures valides sur 23/25 heures, heure absente et mesure nulle, zero conserve, anomalie et dernier lot forecast. SQL reel Paris 7,8 C en raw et staging, intervalle 900 s, previsions 168 heures et 7 jours pour le meme lot. API history et air valides pour 20 villes, mart du 25/11 avec 13 regions apres build. Une requete regionale a recu 503 pendant la reconstruction des vues, a traiter avant les builds planifies."
+  },
+  {
+    "at": "2026-12-04T20:50:18.333874+00:00",
+    "task": "S3.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "dbt build reel et en base jetable : 17 vues, 38 tests, 55 PASS et aucune erreur. check-dbt-marts.sql compare les 7 marts aux donnees brutes et confirme 20 villes, 13 regions pour chacun des 25-27 novembre 2026 ; role weather_reader valide sur les 7. Fixtures : ex aequo, exclusion du jour partiel, selection dernier releve et ville sans donnees, seuils AQI. Controle API, bash -n et git diff --check passent."
+  },
+  {
+    "at": "2026-12-05T09:22:00.042841+00:00",
+    "task": "S3.2",
+    "action": "accept",
+    "actor": "revue_s32",
+    "evidence": "Revue independante : 17 vues et 38 tests, 55 PASS en entrepot et base jetable. Les 7 marts concordent avec raw ; du 25 au 27 novembre 2026, 20 villes completes et 13 regions par jour, 85 lignes extremes verifiees, lecture weather_reader sur les 7 vues. Comparaisons Lille et Marseille reproduites a 1e-8 C, extremes du 25/11 Lille -1,6 C et Ajaccio 17,2 C. Fixtures ex aequo, jours incomplets, limites AQI, dernier releve et lot coherent. API verifiee sur 20 villes. Aucun ecart bloquant."
+  },
+  {
+    "at": "2026-12-05T09:34:22.166138+00:00",
+    "task": "S3.3",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "dbt build reel et en base jetable : 19 vues, 48 tests. Fraicheur : 4 sources passent, 80 lignes ville-source a jour. Base jetable : ERROR STALE sur le relevé courant, puis PASS apres une donnee fraiche. Deux cycles Airflow 09:30 et 09:31 UTC verifies : collecte, dbt run et validation avec le meme UUID par cycle, 20 villes chacun et zero doublon. Cadence de 10 minutes retablie. Docs HTML statiques generees. 117 puis 134 requetes regionales reussies pendant deux builds, 13 regions et 20 villes a chaque reponse."
+  },
+  {
+    "at": "2026-12-05T09:36:53.662252+00:00",
+    "task": "S3.3",
+    "action": "accept",
+    "actor": "revue_s32",
+    "evidence": "Revue independante : dbt build 67 PASS, 19 vues et 48 tests. Source freshness : 4 PASS, docs HTML statiques generees. Base jetable : erreur ERROR STALE sur la source des conditions actuelles puis PASS, cas partial et fresh/missing/future verifies. Airflow 09:30 et 09:31 UTC : trois etapes reussies avec le meme UUID par cycle, 20 villes, zero doublon et cadence 10 min retablie. SQL independant : quatre pipelines conformes au journal et 80 lignes de fraicheur, lecture weather_reader. API regionale : 106/106 reponses avec 13 regions et 20 villes pendant build. Aucun ecart bloquant."
   }
 ]

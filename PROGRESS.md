@@ -86,3 +86,59 @@ Documented variables, units, time resolution and provenance in docs/collectors.m
 Ruff and mypy passed and Pytest passed all 23 tests. Disposable PostgreSQL checks confirmed that all four collectors preserve valid rows after three simulated timeouts. Live Open-Meteo collections for Paris succeeded in all four modes. The forecast wrote 175 points, air quality wrote 72 points, and the 27 November archive wrote 24 points. The existing current sample was unchanged.
 
 Independent review accepted S1.3. The reviewer reran Ruff, mypy, 23 Pytest tests, and the disposable PostgreSQL checks for provenance and retention of valid rows after three simulated timeouts in each of the four modes.
+
+## S1.4 · Quotas, history recovery and retention
+
+Accepted by independent reviewer revue_s14 on 2026-12-04. Ruff, mypy and 24 Pytest checks passed. In a disposable PostgreSQL database, two concurrent collectors shared a budget of one request. The blocked collector reported the retry deadline and a reservation succeeded after simulated expiry. The periodic collector test verified a 900-second wait under pressure and a return to the 600-second cadence. Abrupt termination preserved 336 history rows and the resumed backfill fetched only 48 remaining hours. Retention preview and removal matched for 384 old rows, one recent row remained, and a repeated removal deleted zero. The primary warehouse only ran a retention preview.
+
+## S2.1 · Local Airflow runtime
+
+Accepted by independent reviewer revue_s14 on 2026-12-04. Airflow 3.4.0 with LocalExecutor and dedicated PostgreSQL metadata started on fresh disposable volumes. Metadata migration, scheduler, DAG processor and API health passed. The protected DAG endpoint returned 401 without a token. The four runtime containers ran as non-root with zero effective capabilities and no mounted Docker socket. All 15 legacy unit tests passed.
+
+The persistent local Airflow stack was started on port 8082. A Windows request verified healthy metadata, scheduler and DAG processor. Administrator authentication succeeded and the DAG list was empty as expected before S2.2. The weather API health endpoint still returned ok.
+
+### Airflow restart recovery
+
+After Docker restarted, the Airflow metadata container stayed stopped and Windows received an empty HTTP response on port 8082. Set the metadata service restart policy to unless-stopped and reused the existing volume. Verified HTTP 200 on the Airflow UI and its JavaScript from Windows, healthy metadata, scheduler and DAG processor, and a passing fresh-volume test that checks the restart policy.
+
+## S2.2 · First scheduled weather DAG
+
+Accepted by reviewer revue_s22 on 2026-12-04. The first DAG calls the existing collector with an explicit ingestion UUID and returns it as an XCom. Two consecutive automatic runs at 19:54 and 19:55 UTC succeeded during the one-minute verification window. Each processed 20 cities, left 20 previously stored samples unchanged, and logged zero errors. The review matched both UUIDs to PostgreSQL, confirmed zero duplicate samples and verified that the Airflow scheduler is the only active periodic collector. The normal ten-minute schedule was restored.
+
+Ruff, mypy, 24 Pytest checks and the disposable PostgreSQL integration checks passed. The Airflow DAG route returned HTTP 200 from Windows and the weather API remained healthy.
+
+## S2.3 · Forecast, air-quality and history DAGs
+
+Accepted by reviewer revue_s22 on 2026-12-04. Airflow imported four active ingestion DAGs with zero import errors. Forecast and air quality ran for all 20 cities and received 3,500 and 1,440 points respectively. An explicit Paris backfill for 2026-10-27 inserted 24 hourly ERA5 points. A repeat skipped the completed window and received zero points.
+
+Restarted the metadata database, Airflow scheduler and warehouse PostgreSQL. All four manual runs, their linked journal UUIDs and the 24 stored historical points were verified again. The API checks passed for all 20 cities. Ruff, mypy, 30 Pytest tests and the disposable PostgreSQL lifecycle checks passed. The reviewer also verified in memory that a quota stop does not trigger an Airflow retry.
+
+## S2.4 · Airflow quality and maintenance
+
+Accepted by reviewer revue_s22 on 2026-12-04. Six DAGs imported without errors. A stale-city fixture failed the quality task twice and triggered WEATHER_QUALITY_ALERT in the Airflow task logs. Inserting a fresh measurement made the next run succeed and skip the alert. The read-only retention task identified one older row and preserved both test rows.
+
+The persistent local quality run reported 20 active cities with zero missing, stale, future or duplicate samples. A 90-day retention preview found zero eligible rows. Verified the weather_reader role and read-only transaction mode. Ruff, mypy on 12 source files and all 30 Pytest tests passed.
+
+## S3.1 · Staging and intermediate weather models
+
+Accepted by reviewer revue_s22 on 2026-12-04. Added five staging models for locations, current conditions, ERA5 history, forecasts and CAMS air quality, plus five intermediate models for hourly and daily weather, temperature anomalies, hourly air quality and the latest forecast. Migration 008 extends the dbt role's read access to the four additional weather and air sources. Added grain, unit, coverage and forecast tests.
+
+Both the developer and reviewer ran dbt build on the local warehouse and reproduced it on a disposable database. Each build passed with 12 views and 25 tests. The fixtures verified 23-hour and 25-hour days, a missing hour, null and zero measurements, a temperature anomaly, and the selection of a single forecast snapshot. On the real warehouse, the reviewer matched the Paris current temperature to raw data and verified 168 hourly points and 7 daily points in the latest Paris snapshot.
+
+The API check passed for 20 cities with air quality and Paris ERA5 history. The regional mart returned all 13 regions for 2026-11-25 after the build. A request during the reviewer's dbt build returned HTTP 503 while the regional view was being replaced. Check view availability during builds before scheduling them.
+
+## S3.2 · Weather and air-quality marts
+
+Accepted by reviewer revue_s32 on 2026-12-05. Delivered seven weather and air-quality analytics views for current samples, daily weather, city comparisons, latest weather forecasts, hourly CAMS Europe air quality, regional weather and national or regional temperature extremes. The comparison view includes the regional reference and trailing anomaly results. The extremes view preserves every tied city and uses days with complete temperature coverage.
+
+Both the developer and reviewer built the warehouse and a disposable database with dbt. Each run passed with 17 views and 38 tests. Independent queries verified all seven marts and the API reader role. The historical comparison covered 20 cities and 13 regions each day from 2026-11-25 to 2026-11-27 and verified 85 rows of extremes. Independent SQL matched Lille and Marseille regional departures within 1e-8 °C and found the 2026-11-25 national extremes among monitored cities, at −1.6 °C in Lille and 17.2 °C in Ajaccio. Disposable fixtures verified tied cities, incomplete days, cities without a current sample, forecast snapshot consistency and European AQI band boundaries. API checks passed for all 20 cities.
+
+## S3.3 · Pipeline health, data freshness and Airflow dbt integration
+
+Accepted by reviewer revue_s32 on 2026-12-05. Delivered the pipeline health and data freshness marts with PostgreSQL read access for the API role. Independent SQL matched the latest attempt and previous success for all four ingestion pipelines and found 80 fresh city-dataset rows. The age limits are 45 minutes for current weather, 12 hours for forecasts, 36 hours for CAMS and nine days for ERA5. The forecasts and CAMS limits account for provider update cycles and the preservation of timestamps on unchanged data.
+
+dbt passed 19 views and 48 data tests in the local warehouse and on a disposable database. Operational validation passed all four source freshness checks and 49 data tests. The disposable fixture emitted ERROR STALE and returned to PASS after a fresh sample. It also checked a partial attempt after a success and distinguished fresh, missing and future timestamps. Static dbt documentation was generated as data/dbt-docs.html.
+
+During a brief one-minute test, two initial scheduled runs failed at dbt startup due to CLI option placement. After the fix, the automatic runs at 09:30 and 09:31 UTC completed collection, transformation and validation with ingestion UUIDs 4f3e9004-c51c-447b-869c-9e0015fec28e and cbb856b8-7e28-47f0-9bf4-15f16147c391. The runs processed 20 cities each with no duplicate samples. The ten-minute cadence was restored and confirmed after a restart.
+
+The PostgreSQL materialization now replaces views in place. The regional API returned 13 regions and 20 cities in all 117 and 134 developer requests and 106 independent reviewer requests during three dbt builds. The weather API passed for all 20 cities. Ruff, mypy on 13 source files and all 30 Pytest tests passed.

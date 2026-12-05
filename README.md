@@ -32,13 +32,18 @@ To verify a registry extension against PostgreSQL, run `bash scripts/check-run-l
 Run the collector with a private PostgreSQL warehouse and separate service roles.
 See [PostgreSQL setup, validation and backup](docs/postgresql.md).
 
+## Local Airflow
+
+See [local Airflow setup and verification](docs/airflow.md) for the separate Airflow 3.4 stack.
+
 ## Live weather API
 
 ```sh
-docker compose --profile live up -d --build --wait api collector-live
+docker compose --profile live up -d --build --wait api
+bash scripts/start-airflow-weather.sh
 ```
 
-Open [Swagger](http://127.0.0.1:8001/docs) or [Paris current weather](http://127.0.0.1:8001/v1/weather/current/paris). The collector runs immediately and waits ten minutes after each run. See [the API guide](docs/api.md).
+Open [Swagger](http://127.0.0.1:8001/docs) or [Paris current weather](http://127.0.0.1:8001/v1/weather/current/paris). Airflow schedules current conditions every ten minutes. See [the API guide](docs/api.md).
 
 The [original specification](docs/cahier-des-charges.md) and [phase tracker](TASKS.md) describe the full project. Run the [dbt setup](docs/dbt.md) to enable regional temperature analytics.
 

@@ -26,6 +26,21 @@ def history_dates(start=None, end=None, today=None):
     return start, end
 
 
+def scheduled_history_dates(
+    start: str | None, end: str | None, run_date: date
+) -> tuple[date, date]:
+    if start is None and end is None:
+        latest = run_date - 7 * DAY
+        return history_dates(latest - 6 * DAY, latest, today=run_date)
+    if start is None or end is None:
+        raise ValueError("Provide both start and end dates")
+
+    first, last = history_dates(date.fromisoformat(start), date.fromisoformat(end), today=run_date)
+    if (last - first).days >= 31:
+        raise ValueError("An Airflow history run is limited to 31 inclusive UTC days")
+    return first, last
+
+
 def windows(start, end):
     while start <= end:
         stop = min(start + 13 * DAY, end)

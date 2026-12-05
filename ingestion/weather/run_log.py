@@ -1,7 +1,7 @@
 """Durable accounting for a single collector session (autocommit connection)."""
 
 import logging
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from ingestion.weather.quota import QuotaExceeded
 
@@ -9,9 +9,9 @@ LOG = logging.getLogger(__name__)
 
 
 class IngestionRun:
-    def __init__(self, database, pipeline, city_count):
+    def __init__(self, database, pipeline, city_count, *, run_id: UUID | None = None):
         self.database = database
-        self.id = uuid4()
+        self.id = run_id if run_id is not None else uuid4()
         self.pipeline = pipeline
         self.city_count = city_count
 

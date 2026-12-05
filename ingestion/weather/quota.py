@@ -1,7 +1,7 @@
 """Reserve hundredths of an equivalent Open-Meteo call before sending it."""
 
 import os
-from datetime import date
+from datetime import date, datetime
 from urllib.parse import parse_qs
 
 DEFAULT_LIMITS = (480, 4000, 8000, 240000)
@@ -10,10 +10,15 @@ LIMIT_KEYS = (
     "OPEN_METEO_BUDGET_DAY", "OPEN_METEO_BUDGET_MONTH",
 )
 WINDOWS = ("minute", "hour", "day", "31 days")
+WINDOW_MINUTES = (1, 60, 1440, 44640)
 
 
 class QuotaExceeded(RuntimeError):
     """The local budget cannot accommodate another attempt."""
+
+    def __init__(self, message: str, *, resume_at: datetime | None = None):
+        super().__init__(message)
+        self.resume_at = resume_at
 
 
 def request_units(query):
@@ -69,9 +74,32 @@ class DatabaseBudget:
                 FROM raw.open_meteo_usage
                 WHERE minute >= %s - interval '744 hours'
             """, (minute, minute, minute, minute))
-            for window, used, limit in zip(WINDOWS, cursor.fetchone(), self.limits, strict=True):
-                if used + units > limit:
-                    raise QuotaExceeded(f"Open-Meteo local budget exhausted for {window}")
+            blocked = []
+            for name, length, used, limit in zip(
+                WINDOWS, WINDOW_MINUTES, cursor.fetchone(), self.limits, strict=True
+            ):
+                if units > limit:
+                    raise QuotaExceeded(f"Open-Meteo request exceeds configured {name} budget")
+                excess = used + units - limit
+                if excess <= 0:
+                    continue
+                # A bucket at the inclusive lower edge expires at the next minute.
+                cursor.execute("""
+                    SELECT minute + make_interval(mins => %s)
+                    FROM (
+                        SELECT minute, sum(units) OVER (ORDER BY minute) AS released
+                        FROM raw.open_meteo_usage
+                        WHERE minute >= %s - make_interval(mins => %s)
+                    ) releases
+                    WHERE released >= %s ORDER BY minute LIMIT 1
+                """, (length + 1, minute, length, excess))
+                blocked.append((cursor.fetchone()[0], name))
+            if blocked:
+                resume_at, window = max(blocked)
+                raise QuotaExceeded(
+                    f"Open-Meteo local budget exhausted for {window}, retry at {resume_at.isoformat()}",
+                    resume_at=resume_at,
+                )
             cursor.execute("""
                 INSERT INTO raw.open_meteo_usage (minute, units, attempts) VALUES (%s, %s, 1)
                 ON CONFLICT (minute) DO UPDATE SET

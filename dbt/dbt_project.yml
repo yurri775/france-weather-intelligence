@@ -2,9 +2,13 @@ name: france_weather
 version: '1.0'
 config-version: 2
 profile: france_weather
+vars:
+  forecast_max_age_minutes: 720
+  history_max_age_minutes: 12960
+  air_max_age_minutes: 2160
 models:
   france_weather:
-    +materialized: view
+    +materialized: replace_view
     staging:
       +schema: staging
     intermediate:

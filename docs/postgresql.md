@@ -68,7 +68,7 @@ WHERE snapshot_id = (
 ORDER BY local_date;"
 ```
 
-The command is manual. It makes two requests per city before retries, and Open-Meteo's equivalent-call accounting can differ from the HTTP request count.
+Airflow refreshes forecasts hourly. Each collection makes two requests per city before retries, and Open-Meteo's equivalent-call accounting can differ from the HTTP request count.
 
 ## Open-Meteo request budget
 
@@ -122,6 +122,14 @@ FROM raw.weather_history
 GROUP BY location_id ORDER BY location_id;"
 ```
 
+## History retention and budget recovery
+
+Run `bash scripts/retain-history.sh 90` to count archive rows older than 90 UTC days. Add `--apply` to delete those rows from PostgreSQL. Choose the number of days for each run. Run maintenance after active backfills finish, since a backfill can collect older dates again. This command targets the hourly history table and requires the database administrator.
+
+When a shared quota window is full, the collector reports the earliest retry time based on existing reservations and exits with status 3. The periodic current-weather collector sleeps until that time if it is later than its normal ten-minute interval. Re-run a historical collection with the same dates to skip complete windows and resume at the first missing window.
+
+`bash scripts/check-run-log.sh --lifecycle` exercises two concurrent collectors, interruption and resume, and retention in disposable PostgreSQL databases.
+
 ## Ingestion run journal
 
 Apply migration 007 to an existing warehouse before upgrading the collector.
@@ -130,7 +138,7 @@ Apply migration 007 to an existing warehouse before upgrading the collector.
 docker compose up -d --wait postgres
 docker compose exec -T postgres psql -U weather_admin -d weather -f /docker-entrypoint-initdb.d/007_ingestion_runs.sql
 docker compose build collector
-docker compose --profile live up -d collector-live
+bash scripts/start-airflow-weather.sh
 ```
 
 Each PostgreSQL collector invocation creates a distinct run after argument validation and database connection. `records_received` counts validated weather points handed to storage. An upstream exception with no valid points increments `error_count`. The latter counts failed city operations and terminal exceptions. Duplicate points count as unchanged. A skipped complete history window contributes no received points. Forecast counters include hourly and daily points. Location synchronization and snapshot metadata are excluded.

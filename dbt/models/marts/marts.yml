@@ -1,0 +1,129 @@
+version: 2
+
+models:
+  - name: mart_current_weather
+    description: Latest weather sample per active city, including cities awaiting their first sample.
+    columns:
+      - name: location_id
+        tests: [unique, not_null]
+      - name: valid_at
+        description: Sample validity instant in UTC. Null when the city has no sample.
+      - name: retrieved_at
+        description: Collection timestamp for the selected sample in UTC.
+      - name: temperature_c
+        description: Selected air temperature in degrees Celsius.
+
+  - name: mart_city_comparison
+    description: Daily ERA5 temperatures by city and local date, with regional and trailing reference temperatures.
+    tests:
+      - unique_grain:
+          columns: [location_id, local_date]
+    columns:
+      - name: regional_mean_temperature_c
+        description: Equal-weight mean of eligible cities within the same region and local date.
+      - name: regional_cities_available
+        description: Number of cities contributing to the regional mean.
+      - name: temperature_vs_region_c
+        description: Eligible city's mean minus the regional mean, in degrees Celsius.
+      - name: temperature_deviation_c
+        description: City mean departure from the preceding 30-day reference when sufficient data is available.
+
+  - name: mart_weather_forecast
+    description: Hourly and daily points from the same latest snapshot per city and source.
+    tests:
+      - unique_grain:
+          columns: [location_id, source, resolution, valid_at, local_date]
+    columns:
+      - name: snapshot_id
+        description: Snapshot identifier shared by all points from the collection.
+        tests: [not_null]
+      - name: forecast_date
+        description: City-local forecast date for either resolution.
+        tests: [not_null]
+
+  - name: mart_air_quality
+    description: CAMS Europe hourly air quality and pollutant concentrations in micrograms per cubic metre.
+    tests:
+      - unique_grain:
+          columns: [location_id, valid_at, source, domain]
+    columns:
+      - name: european_aqi
+        description: European air quality index provided by Open-Meteo.
+      - name: european_aqi_category
+        description: European AQI band using the same inclusive upper bounds as the weather API.
+        tests:
+          - accepted_values:
+              values: [good, fair, moderate, poor, very_poor, extremely_poor]
+
+  - name: mart_regional_weather
+    description: Equal-weight daily temperature aggregates across cities with complete ERA5 temperature coverage.
+    tests:
+      - unique_grain:
+          columns: [region, local_date]
+    columns:
+      - name: cities_available
+        description: Number of eligible cities contributing to the region on this date.
+
+  - name: mart_pipeline_health
+    description: Latest attempt and last successful completion for each weather ingestion pipeline.
+    columns:
+      - name: pipeline_name
+        description: Ingestion journal pipeline identifier.
+        tests: [unique, not_null]
+      - name: run_id
+        description: Identifier of the latest attempt, null before the first run.
+      - name: status
+        description: Latest attempt status, or not_run before the first attempt.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [not_run, running, success, partial, failed, quota_exceeded, interrupted]
+      - name: duration_seconds
+        description: Elapsed wall time of the latest attempt, including active runs.
+      - name: last_success_at
+        description: UTC completion time of the last successful run.
+
+  - name: mart_data_freshness
+    description: Data age for each expected dataset and active city.
+    tests:
+      - unique_grain:
+          columns: [location_id, dataset]
+    columns:
+      - name: location_id
+        tests: [{relationships: {to: "ref('stg_locations')", field: location_id}}]
+      - name: dataset
+        tests:
+          - not_null
+          - accepted_values:
+              values: [weather_current, weather_forecast, weather_history, air_quality]
+      - name: data_at
+        description: Validity instant for current weather and ERA5, collection instant for forecasts and CAMS.
+      - name: age_minutes
+        description: Minutes elapsed since data_at. Null for missing data.
+      - name: max_age_minutes
+        description: Maximum permitted age for the dataset.
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              values: [fresh, stale, future, missing]
+
+  - name: mart_weather_extremes
+    description: Hottest and coldest temperatures each local day among cities with complete ERA5 temperature coverage.
+    tests:
+      - unique_grain:
+          columns: [local_date, scope, region, extreme, location_id]
+    columns:
+      - name: scope
+        tests:
+          - accepted_values:
+              values: [national, regional]
+      - name: region
+        description: Region for a regional result. Null for a national result.
+      - name: extreme
+        tests:
+          - accepted_values:
+              values: [coldest, hottest]
+      - name: temperature_c
+        description: Extreme temperature in degrees Celsius. Each tied city has its own row.
+        tests: [not_null]

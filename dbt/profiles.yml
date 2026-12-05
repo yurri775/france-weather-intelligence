@@ -7,6 +7,6 @@ france_weather:
       port: 5432
       user: weather_dbt
       password: "{{ env_var('DBT_ENV_SECRET_PASSWORD') }}"
-      dbname: weather
+      dbname: "{{ env_var('DBT_DBNAME', 'weather') }}"
       schema: analytics
       threads: 2

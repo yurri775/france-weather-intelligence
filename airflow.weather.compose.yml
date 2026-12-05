@@ -1,0 +1,42 @@
+# Add the runtime access required by the weather scheduler.
+x-weather-schedules: &weather-schedules
+  WEATHER_CURRENT_SCHEDULE: ${WEATHER_CURRENT_SCHEDULE:-*/10 * * * *}
+  WEATHER_FORECAST_SCHEDULE: ${WEATHER_FORECAST_SCHEDULE:-5 * * * *}
+  WEATHER_AIR_QUALITY_SCHEDULE: ${WEATHER_AIR_QUALITY_SCHEDULE:-25 * * * *}
+  WEATHER_HISTORY_SCHEDULE: ${WEATHER_HISTORY_SCHEDULE:-35 2 * * *}
+  WEATHER_QUALITY_SCHEDULE: ${WEATHER_QUALITY_SCHEDULE:-12,32,52 * * * *}
+  WEATHER_MAINTENANCE_SCHEDULE: ${WEATHER_MAINTENANCE_SCHEDULE:-45 3 * * *}
+
+services:
+  airflow-scheduler:
+    environment:
+      <<: *weather-schedules
+      PYTHONPATH: /opt/weather
+      PGHOST: postgres
+      PGDATABASE: ${AIRFLOW_WEATHER_DB:-weather}
+      PGUSER: weather_writer
+      PGPASSWORD: ${WEATHER_WRITER_PASSWORD:?Run bash scripts/init-env.sh}
+      PGCONNECT_TIMEOUT: "5"
+      DBT_ENV_SECRET_PASSWORD: ${WEATHER_DBT_PASSWORD:?Run bash scripts/init-env.sh}
+      DBT_DBNAME: ${AIRFLOW_WEATHER_DB:-weather}
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      WEATHER_READER_PASSWORD: ${WEATHER_READER_PASSWORD:?Run bash scripts/init-env.sh}
+      WEATHER_CURRENT_MAX_AGE_MINUTES: ${WEATHER_CURRENT_MAX_AGE_MINUTES:-45}
+      WEATHER_HISTORY_RETENTION_DAYS: ${WEATHER_HISTORY_RETENTION_DAYS:-90}
+      OPEN_METEO_BUDGET_MINUTE: ${OPEN_METEO_BUDGET_MINUTE:-480}
+      OPEN_METEO_BUDGET_HOUR: ${OPEN_METEO_BUDGET_HOUR:-4000}
+      OPEN_METEO_BUDGET_DAY: ${OPEN_METEO_BUDGET_DAY:-8000}
+      OPEN_METEO_BUDGET_MONTH: ${OPEN_METEO_BUDGET_MONTH:-240000}
+    networks: [metadata, warehouse, weather_egress]
+    volumes:
+      - ./ingestion:/opt/weather/ingestion:ro
+      - ./dbt:/opt/weather/dbt:ro
+
+  airflow-dag-processor:
+    environment: *weather-schedules
+
+networks:
+  warehouse:
+    external: true
+    name: france-weather-intelligence_warehouse
+  weather_egress:

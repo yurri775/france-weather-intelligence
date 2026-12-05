@@ -5,7 +5,8 @@ From the repository root in WSL, initialize the local environment if needed with
 [PostgreSQL operations](postgresql.md), then start both services.
 
 ```sh
-docker compose --profile live up -d --build --wait api collector-live
+docker compose --profile live up -d --build --wait api
+bash scripts/start-airflow-weather.sh
 ```
 
 Open [Swagger](http://127.0.0.1:8001/docs) in a browser. The service publishes
@@ -22,7 +23,7 @@ interval in seconds and a freshness status. A sample is stale after 30 minutes
 from validity. A configured city with no stored sample is unavailable. Unknown
 cities return 404, malformed IDs return 422 and database failures return 503.
 
-The collector starts immediately and then waits ten minutes after each run.
+Airflow schedules the collector every ten minutes.
 It uses the shared Open-Meteo request budget. API requests read persisted
 samples. Open-Meteo data represents modeled current conditions with a typical
 15-minute interval. See the [provider documentation](https://open-meteo.com/en/docs).
@@ -42,7 +43,7 @@ Run `python3 scripts/check-api.py --history-date 2026-11-26` to verify the sampl
 
 Data comes from [CAMS European air quality forecasts](https://ads.atmosphere.copernicus.eu/datasets/cams-europe-air-quality-forecasts) via the [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api). CAMS is the Copernicus Atmosphere Monitoring Service.
 
-On a warehouse created before this feature, start PostgreSQL and apply migration 005 before rebuilding. Air-quality collection currently runs on demand.
+On a warehouse created before this feature, start PostgreSQL and apply migration 005 before rebuilding. Airflow refreshes air quality hourly. The same collector is available for on-demand updates.
 
 ```sh
 docker compose up -d --wait postgres

@@ -1,21 +1,90 @@
 version: 2
 models:
   - name: stg_locations
-    description: City identifiers and local timezones.
+    description: City identifiers, geographic metadata and IANA timezones.
     columns:
       - name: location_id
         tests: [unique, not_null]
+  - name: stg_weather_current
+    description: One modeled current observation per city, validity instant and source. Column suffixes identify units.
+    tests:
+      - unique_grain:
+          columns: [location_id, valid_at, source]
+    columns:
+      - name: valid_at
+        description: UTC validity instant independent of the collection time.
+        tests: [not_null]
+      - name: interval_seconds
+        description: Resolution supplied by the source for this sample.
+        tests: [not_null]
+      - name: location_id
+        tests: [{relationships: {to: "ref('stg_locations')", field: location_id}}]
   - name: stg_weather_history
-    description: Hourly ERA5 temperatures in degrees Celsius at UTC validity instants.
+    description: Typed ERA5 samples at UTC hourly resolution. Missing measurements remain null.
+    tests:
+      - unique_grain:
+          columns: [location_id, valid_at, source, model]
     columns:
       - name: valid_at
         tests: [not_null]
       - name: location_id
-        tests:
-          - relationships:
-              to: ref('stg_locations')
-              field: location_id
+        tests: [{relationships: {to: "ref('stg_locations')", field: location_id}}]
+  - name: stg_weather_forecast
+    description: Typed forecast points per snapshot and resolution. A point has a UTC instant or a city-local date.
+    tests:
+      - unique_grain:
+          columns: [snapshot_id, resolution, valid_at, local_date]
+    columns:
+      - name: snapshot_id
+        tests: [not_null]
+      - name: location_id
+        tests: [{relationships: {to: "ref('stg_locations')", field: location_id}}]
+      - name: resolution
+        tests: [{accepted_values: {values: [hourly, daily]}}]
+  - name: stg_air_quality
+    description: Hourly air quality by city, source and domain. Pollutants are in micrograms per cubic metre.
+    tests:
+      - unique_grain:
+          columns: [location_id, valid_at, source, domain]
+    columns:
+      - name: valid_at
+        tests: [not_null]
+      - name: location_id
+        tests: [{relationships: {to: "ref('stg_locations')", field: location_id}}]
+  - name: int_weather_hourly
+    description: ERA5 on its native hourly grid, with the local date of each UTC observation.
+    tests:
+      - unique_grain:
+          columns: [location_id, valid_at]
   - name: int_weather_daily
-    description: City-local calendar days aggregated from hourly ERA5 samples.
+    description: City-local daily statistics with coverage measured against the actual duration of the local day.
+    tests:
+      - unique_grain:
+          columns: [location_id, local_date]
+    columns:
+      - name: expected_hours
+        description: Hours between consecutive local midnights.
+      - name: missing_hours
+        description: Expected hourly slots without a sample.
+      - name: temperature_hours
+        description: Hourly samples with a non-null temperature.
+  - name: int_weather_anomalies
+    description: Daily temperature departures from the previous 30 calendar days for the same city.
+    tests:
+      - unique_grain:
+          columns: [location_id, local_date]
+    columns:
+      - name: is_temperature_anomaly
+        description: Absolute departure of at least five degrees Celsius with seven or more complete reference days.
+  - name: int_air_quality_hourly
+    description: CAMS Europe hourly measurements with city-local dates.
+    tests:
+      - unique_grain:
+          columns: [location_id, valid_at, source, domain]
+  - name: int_forecast_latest
+    description: Hourly and daily points from one latest snapshot for each city and source.
+    tests:
+      - unique_grain:
+          columns: [location_id, source, resolution, valid_at, local_date]
   - name: mart_daily_weather
     description: Daily temperature statistics with coverage counts and a DST-aware completeness flag.

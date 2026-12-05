@@ -4,4 +4,36 @@ sources:
     schema: raw
     tables:
       - name: dim_location
+      - name: weather_current
+        loaded_at_field: valid_at
+        freshness:
+          warn_after: {count: 30, period: minute}
+          error_after:
+            count: "{{ env_var('WEATHER_CURRENT_MAX_AGE_MINUTES', '45') | as_number }}"
+            period: minute
       - name: weather_history
+        loaded_at_field: valid_at
+        freshness:
+          warn_after: {count: 8, period: day}
+          error_after:
+            count: "{{ var('history_max_age_minutes') }}"
+            period: minute
+          filter: model = 'era5' and source = 'https://archive-api.open-meteo.com/v1/archive'
+      - name: forecast_snapshot
+        loaded_at_field: retrieved_at
+        freshness:
+          warn_after: {count: 6, period: hour}
+          error_after:
+            count: "{{ var('forecast_max_age_minutes') }}"
+            period: minute
+      - name: forecast_hourly
+      - name: forecast_daily
+      - name: air_quality
+        loaded_at_field: retrieved_at
+        freshness:
+          warn_after: {count: 24, period: hour}
+          error_after:
+            count: "{{ var('air_max_age_minutes') }}"
+            period: minute
+          filter: domain = 'cams_europe'
+      - name: ingestion_runs

@@ -1,0 +1,105 @@
+name: france-weather-airflow
+
+x-airflow-common: &airflow-common
+  image: france-weather-airflow:3.4.0-dbt1.9-python3.13
+  build: ./airflow
+  user: "50000:0"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: "2"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?Run bash scripts/init-airflow-env.sh}
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/logs/local-passwords.json
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD:?Run bash scripts/init-airflow-env.sh}@metadata:5432/airflow
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?Run bash scripts/init-airflow-env.sh}
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET:?Run bash scripts/init-airflow-env.sh}
+    AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+  networks: [metadata]
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - airflow_logs:/opt/airflow/logs
+
+services:
+  metadata:
+    image: postgres:16.13-trixie
+    user: postgres
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Run bash scripts/init-airflow-env.sh}
+    networks: [metadata]
+    volumes:
+      - airflow_metadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "airflow", "-d", "airflow"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  airflow-init:
+    <<: *airflow-common
+    command: ["db", "migrate"]
+    depends_on:
+      metadata:
+        condition: service_healthy
+
+  airflow-api:
+    <<: *airflow-common
+    command: ["api-server", "--workers", "1"]
+    restart: unless-stopped
+    networks: [metadata, ui]
+    ports:
+      - "127.0.0.1:${AIRFLOW_UI_PORT:-8082}:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: ["scheduler"]
+    restart: unless-stopped
+    depends_on:
+      airflow-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type SchedulerJob --hostname \"$$HOSTNAME\""]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: ["dag-processor"]
+    restart: unless-stopped
+    depends_on:
+      airflow-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --hostname \"$$HOSTNAME\""]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
+
+networks:
+  metadata:
+    internal: true
+  ui:
+
+volumes:
+  airflow_metadata:
+  airflow_logs:

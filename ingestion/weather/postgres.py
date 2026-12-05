@@ -5,6 +5,7 @@ import logging
 from contextlib import closing
 from datetime import UTC, date, datetime
 from pathlib import Path
+from uuid import UUID
 from zoneinfo import ZoneInfoNotFoundError
 
 import psycopg
@@ -49,7 +50,7 @@ def store_sample(database, city_id, valid_at, interval, values):
         return result.rowcount
 
 
-def main():
+def main(argv: list[str] | None = None, *, raise_on_quota=False, run_id: UUID | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=CONFIG)
     parser.add_argument("--city", action="append", help="Collect only the selected city ID")
@@ -59,7 +60,7 @@ def main():
     mode.add_argument("--air-quality", action="store_true", help="Collect CAMS Europe air quality")
     parser.add_argument("--start", type=date.fromisoformat, help="First history date in UTC")
     parser.add_argument("--end", type=date.fromisoformat, help="Last history date in UTC")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     try:
         if not args.history and (args.start or args.end):
@@ -87,7 +88,7 @@ def main():
             closing(OpenMeteo(
                 reserve=DatabaseBudget(database, configured_limits()).reserve, **endpoint,
             )) as client,
-            IngestionRun(database, pipeline, len(cities)) as run,
+            IngestionRun(database, pipeline, len(cities), run_id=run_id) as run,
         ):
             sync_locations(database, cities)
             failed = skipped = 0
@@ -141,6 +142,8 @@ def main():
         return int(failed > 0)
     except QuotaExceeded as exc:
         LOG.warning("%s", exc)
+        if raise_on_quota:
+            raise
         return 3
     except (OSError, ValueError, ZoneInfoNotFoundError, psycopg.Error) as exc:
         LOG.error("Collection stopped: %s", exc)

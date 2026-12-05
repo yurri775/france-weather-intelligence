@@ -19,6 +19,8 @@ services:
       - ./migrations/005_air_quality.sql:/docker-entrypoint-initdb.d/005_air_quality.sql:ro
       - ./migrations/006_dbt.sql:/docker-entrypoint-initdb.d/006_dbt.sql:ro
       - ./migrations/007_ingestion_runs.sql:/docker-entrypoint-initdb.d/007_ingestion_runs.sql:ro
+      - ./migrations/008_dbt_sources.sql:/docker-entrypoint-initdb.d/008_dbt_sources.sql:ro
+      - ./migrations/009_dbt_operations.sql:/docker-entrypoint-initdb.d/009_dbt_operations.sql:ro
     networks: [warehouse]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "weather_admin", "-d", "weather"]
@@ -40,6 +42,7 @@ services:
       DBT_LOG_PATH: /tmp/logs
       DBT_TARGET_PATH: /tmp/target
       DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+      WEATHER_CURRENT_MAX_AGE_MINUTES: ${WEATHER_CURRENT_MAX_AGE_MINUTES:-45}
     volumes:
       - ./dbt:/project:ro
     networks: [warehouse]
@@ -91,7 +94,7 @@ services:
 
   collector-live:
     extends: collector
-    profiles: [live]
+    profiles: [legacy]
     entrypoint: ["python", "-m", "ingestion.weather.watch"]
     restart: unless-stopped
     init: true
