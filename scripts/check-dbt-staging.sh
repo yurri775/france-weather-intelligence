@@ -12,6 +12,7 @@ docker compose exec -T postgres pg_dump -U weather_admin --schema-only --schema=
     sql > /dev/null
 sql < migrations/008_dbt_sources.sql
 sql < migrations/009_dbt_operations.sql
+sql < migrations/011_ingestion_run_activity.sql
 dbt() {
     docker compose run -T --rm --no-deps -e DBT_DBNAME="$database" dbt "$@"
 }
@@ -246,6 +247,33 @@ BEGIN
            IN (('test-paris', 'fresh'), ('test-a', 'missing'), ('test-b', 'future'))) <> 3 THEN
         RAISE EXCEPTION 'Freshness mart did not distinguish fresh, missing and future current samples';
     END IF;
+    IF NOT EXISTS (SELECT 1 FROM analytics.mart_current_weather WHERE location_id = 'test-b' AND valid_at IS NULL) THEN
+        RAISE EXCEPTION 'Current weather mart displayed a future sample';
+    END IF;
 END $$;
 SQL
-printf '%s\n' 'Operations fixtures verified: partial run after a success, stale source detected then recovered, fresh/missing/future per city.'
+sql <<'SQL'
+INSERT INTO raw.ingestion_runs (run_id, pipeline_name, started_at, status, cities_requested, owner_pid, owner_start)
+VALUES ('00000000-0000-0000-0000-000000000003', 'weather_forecast_ingestion', now(), 'running', 2, 0, now());
+
+INSERT INTO raw.ingestion_runs (run_id, pipeline_name, started_at, status, cities_requested, owner_pid, owner_start)
+SELECT '00000000-0000-0000-0000-000000000004', 'air_quality_ingestion', now(), 'running', 2, pid, backend_start
+FROM pg_stat_activity WHERE pid = pg_backend_pid();
+
+SET ROLE weather_dbt;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM analytics.mart_pipeline_health
+        WHERE run_id = '00000000-0000-0000-0000-000000000003'
+          AND status = 'interrupted' AND finished_at IS NULL AND duration_seconds IS NULL
+    ) OR NOT EXISTS (
+        SELECT 1 FROM analytics.mart_pipeline_health
+        WHERE run_id = '00000000-0000-0000-0000-000000000004' AND status = 'running'
+    ) THEN
+        RAISE EXCEPTION 'Pipeline health did not distinguish a live owner and an orphaned run';
+    END IF;
+END $$;
+RESET ROLE;
+SQL
+printf '%s\n' 'Operations fixtures verified: partial and interrupted runs, stale source recovery, and future samples excluded from current weather.'

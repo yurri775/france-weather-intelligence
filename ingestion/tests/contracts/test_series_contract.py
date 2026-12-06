@@ -64,7 +64,10 @@ def test_forecast_contract_uses_unix_solar_instants_and_local_dates():
     assert days[2][1]["sunrise"] is None
     first_query, second_query = [parse_qs(call.args[1]) for call in client.request.call_args_list]
     assert first_query["hourly"] == [",".join(forecast.HOURLY)]
+    assert first_query["forecast_hours"] == ["168"]
+    assert "forecast_days" not in first_query
     assert second_query["daily"] == [",".join(forecast.DAILY)]
+    assert second_query["forecast_days"] == ["7"]
     assert second_query["timeformat"] == ["unixtime"]
     assert second_query["timezone"] == ["Europe/Paris"]
 

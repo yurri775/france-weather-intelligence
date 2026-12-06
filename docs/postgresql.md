@@ -30,6 +30,15 @@ docker compose exec postgres psql -U weather_admin -d weather -c \
   'SELECT location_id, valid_at, readings FROM raw.weather_current ORDER BY valid_at DESC LIMIT 20;'
 ```
 
+## Collector activity in an existing warehouse
+
+Migration 011 lets the pipeline health view verify whether a run still owns the PostgreSQL connection. Existing volumes need the migration before rebuilding the dbt models. The Airflow startup script applies it automatically.
+
+```sh
+docker compose exec -T postgres psql -X -U weather_admin -d weather < migrations/011_ingestion_run_activity.sql
+docker compose run --rm dbt run --select mart_pipeline_health
+```
+
 ## Backup and restore
 
 Run `mkdir -p data` before making a backup. This dump includes the raw schema and rows. Cluster roles and passwords are provisioned separately by the initialization migration.
@@ -61,7 +70,7 @@ docker compose exec -T postgres psql -U weather_admin -d weather \
 docker compose run --build --rm collector --forecast
 ```
 
-A snapshot contains 168 UTC hourly points and seven calendar days in the city's timezone. Sunrise and sunset values are converted to UTC independently for each date. The collection timestamp records retrieval, and the same payload as the latest snapshot does not create another snapshot. A changed payload creates a new snapshot.
+A snapshot contains 168 UTC hourly points from the hour of collection and seven calendar days in the city's timezone. Sunrise and sunset values are converted to UTC independently for each date. The collection timestamp records retrieval, and the same payload as the latest snapshot does not create another snapshot. A changed payload creates a new snapshot.
 
 Display the daily forecast from the latest Paris snapshot without opening the `psql` pager.
 

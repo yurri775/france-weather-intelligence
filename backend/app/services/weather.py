@@ -57,7 +57,7 @@ AIR_UNITS = {
 
 
 def freshness(stamp: datetime | None, now: datetime, max_age: timedelta) -> Freshness:
-    if stamp is None:
+    if stamp is None or stamp > now:
         return "unavailable"
     if now - stamp > max_age:
         return "stale"
@@ -166,6 +166,10 @@ def air_point(row: dict[str, Any]):
     }
 
 
+def has_air_values(row: dict[str, Any]) -> bool:
+    return row["readings"] is not None and any(row["readings"].get(key) is not None for key in AIR_UNITS)
+
+
 def air_metadata():
     return {
         "domain": repository.AIR_DOMAIN,
@@ -180,8 +184,8 @@ def air_quality_page(filters: PageFilters):
     hour = now.replace(minute=0, second=0, microsecond=0)
     page = repository.city_page(filters, "air", hour)
     for row in page["items"]:
-        row["current"] = air_point(row) if row["valid_at"] is not None else None
-        row["status"] = freshness(row["retrieved_at"], now, AIR_AGE)
+        row["current"] = air_point(row) if has_air_values(row) else None
+        row["status"] = freshness(row["retrieved_at"] if row["current"] else None, now, AIR_AGE)
     return {**page, **air_metadata()}
 
 
@@ -192,7 +196,7 @@ def city_air_quality(city_id: str):
     start = hour.replace(hour=0)
     rows = repository.air_quality(city_id, start, start + timedelta(days=3))
     points = [air_point(row) for row in rows]
-    current = next((point for point in points if point["valid_at"] == hour), None)
+    current = next((point for point in points if point["valid_at"] == hour and has_air_values(point)), None)
     return {
         **air_metadata(),
         "location_id": city_id,

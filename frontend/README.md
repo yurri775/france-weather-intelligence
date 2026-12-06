@@ -1,5 +1,7 @@
 # Météo Intelligence · France
 
+Dedicated pages are available at `/previsions`, `/air` and `/analyses`. Forecasts include hourly views of 24, 48 and 168 hours from the current hour, daily high/low temperatures, precipitation probability and wind. Air quality ranks monitored cities using the API-provided European AQI categories and shows hourly AQI and pollutant details for a selected city. Analytics compares daily monitored-city averages with a selected region over 1, 7 or 30 days ending at the latest available ERA5 day. Gaps remain visible, and tied daily extremes list each city. These are modeled or warehouse-derived values, not official nationwide measurements.
+
 The dashboard reads the FastAPI warehouse API from the Next.js server. It includes the overview, city search and comparison, and city details with current conditions, forecasts, temperatures and air quality. Interactive maps show the monitored cities and link each marker to its city details.
 
 Run the commands below from the repository root in WSL. Node.js 20.9 or later and the working local weather API are required.

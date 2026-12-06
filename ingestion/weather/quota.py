@@ -28,7 +28,9 @@ def request_units(query):
         for key in ("current", "hourly", "daily", "minutely_15")
         for value in params.get(key, [])
     )
-    if "forecast_days" in params:
+    if "forecast_hours" in params:
+        days = (int(params["forecast_hours"][0]) + 23) // 24
+    elif "forecast_days" in params:
         days = int(params["forecast_days"][0])
     else:
         first = date.fromisoformat(params["start_date"][0])

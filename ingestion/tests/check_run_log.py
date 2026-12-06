@@ -120,9 +120,12 @@ def check():
                ("success", 1, 1, 0, 0, 1, 0), "air_quality", 1)
         verify(db, args, air, [[(instant, {"pm10": 4})]], 0,
                ("success", 1, 0, 1, 0, 1, 0), "air_quality", 1)
+        previous_air_time = db.execute("SELECT retrieved_at FROM raw.air_quality").fetchone()[0]
         verify(db, args, air, [[(instant, {"pm10": 4})]], 0,
                ("success", 1, 0, 0, 1, 1, 0), "air_quality", 1)
-        assert db.execute("SELECT readings FROM raw.air_quality").fetchone()[0]["pm10"] == 4
+        air_time, air_values = db.execute("SELECT retrieved_at, readings FROM raw.air_quality").fetchone()
+        assert air_time > previous_air_time and air_values["pm10"] == 4
+        print("Unchanged air values refreshed the retrieval date without incrementing the revision count.")
         points = ([(instant, {"temperature_2m": 4})], [(date(2026, 1, 1), {"rain": None})])
         verify(db, ["--city", "paris", "--forecast"], "ingestion.weather.postgres.fetch_forecast",
                [points], 0, ("success", 2, 2, 0, 0, 1, 0), "forecast_hourly", 1)

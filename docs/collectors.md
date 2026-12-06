@@ -3,7 +3,7 @@
 | Collecte | Source et résolution | Variables et unités |
 | --- | --- | --- |
 | Conditions actuelles | API Forecast, un instant UTC et son intervalle fourni par l’API (en secondes) | Températures réelle et ressentie (°C), humidité et nuages (%), précipitations et pluie (mm), neige (cm), code WMO, pression de surface (hPa), vent et rafales (km/h), direction (°) |
-| Prévisions | API Forecast, 168 points horaires UTC et sept dates dans le fuseau de la ville | Horaire : température (°C), précipitations (mm), probabilité (%), vent et rafales (km/h), code WMO, indice UV. Journalier : températures min/max (°C), cumul des précipitations (mm), probabilité maximale (%), vent et rafales max (km/h), code WMO, UV max, lever et coucher du soleil (instants UTC en ISO 8601) |
+| Prévisions | API Forecast, 168 points horaires à partir de l’heure de collecte en UTC et sept dates dans le fuseau de la ville | Horaire : température (°C), précipitations (mm), probabilité (%), vent et rafales (km/h), code WMO, indice UV. Journalier : températures min/max (°C), cumul des précipitations (mm), probabilité maximale (%), vent et rafales max (km/h), code WMO, UV max, lever et coucher du soleil (instants UTC en ISO 8601) |
 | Historique | API Archive, modèle ERA5, pas horaire UTC, fenêtres de 14 jours au maximum | Mêmes champs que les conditions actuelles, à la résolution de l’archive, hormis les rafales |
 | Qualité de l’air | API Air Quality, domaine CAMS Europe, 72 points horaires UTC | PM2,5, PM10, NO₂, O₃, SO₂ et CO (µg/m³), indice européen EAQI |
 

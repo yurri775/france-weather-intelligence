@@ -58,4 +58,12 @@ def store_air_quality(database, city, rows):
               AND retrieved_at < %s AND readings IS DISTINCT FROM %s
         """, [(retrieved, values, place, source, domain, stamp, retrieved, values)
               for place, source, domain, stamp, retrieved, values in records])
-        return inserted, cursor.rowcount
+        revised = cursor.rowcount
+        # Verification may be newer even when the provider returns the same values.
+        cursor.executemany("""
+            UPDATE raw.air_quality SET retrieved_at = %s
+            WHERE location_id = %s AND source = %s AND domain = %s AND valid_at = %s
+              AND retrieved_at < %s AND readings IS NOT DISTINCT FROM %s
+        """, [(retrieved, place, source, domain, stamp, retrieved, values)
+              for place, source, domain, stamp, retrieved, values in records])
+        return inserted, revised

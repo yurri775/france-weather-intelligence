@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudSun, LayoutDashboard, MapPin, Map, Moon, Search, Sun } from "lucide-react";
+import { Activity, CloudRain, CloudSun, LayoutDashboard, MapPin, Map, Moon, Search, Sun, Wind } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
@@ -42,6 +42,15 @@ export function Header() {
           </Link>
           <Link href="/carte" aria-current={pathname === "/carte" ? "page" : undefined}>
             <Map size={17} aria-hidden /> Live Map
+          </Link>
+          <Link href="/previsions" aria-current={pathname === "/previsions" ? "page" : undefined}>
+            <CloudRain size={17} aria-hidden /> Prévisions
+          </Link>
+          <Link href="/air" aria-current={pathname === "/air" ? "page" : undefined}>
+            <Wind size={17} aria-hidden /> Air
+          </Link>
+          <Link href="/analyses" aria-current={pathname === "/analyses" ? "page" : undefined}>
+            <Activity size={17} aria-hidden /> Analyses
           </Link>
           <Link href="/#villes" className={pathname.startsWith("/villes") ? "active" : ""}>
             <MapPin size={17} aria-hidden /> Villes

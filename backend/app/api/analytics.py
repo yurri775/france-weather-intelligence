@@ -6,7 +6,9 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 
 from .. import repository
-from ..schemas.analytics import DateFilters, ExtremeFilters, NationalWeather, RegionalFilters, WeatherExtreme
+from ..schemas.analytics import (
+    ArchiveAvailability, DateFilters, ExtremeFilters, NationalWeather, RegionalFilters, WeatherExtreme,
+)
 from ..schemas.weather import ApiError, RegionalWeather
 
 router = APIRouter(
@@ -21,6 +23,11 @@ def require_period(filters: DateFilters) -> tuple[date, date]:
     if bounds is None:
         raise HTTPException(422, "Provide day or both start and end")
     return bounds
+
+
+@router.get("/availability", response_model=ArchiveAvailability)
+def archive_availability():
+    return ArchiveAvailability(latest_day=repository.latest_archive_day())
 
 
 @router.get("/national", response_model=list[NationalWeather])

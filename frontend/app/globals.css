@@ -88,7 +88,7 @@ main:focus { outline: none; }
 .brand-lines { display: grid; gap: .14rem; line-height: 1.1; }
 .brand-lines strong { font: 800 1rem/1.1 var(--heading); letter-spacing: -.025em; }
 .brand-lines small { color: var(--muted); font-size: .75rem; letter-spacing: .13em; font-weight: 720; }
-.top-nav { display: flex; align-items: center; gap: .4rem; }
+.top-nav { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
 .top-nav a {
   display: inline-flex; align-items: center; gap: .48rem; padding: .58rem .8rem;
   white-space: nowrap; border-radius: 9px; color: var(--muted); font-size: .9rem; font-weight: 620;
@@ -252,6 +252,40 @@ main:focus { outline: none; }
 .stat-card p { color: var(--muted); font-size: .85rem; padding-top: .25rem; }
 .report-grid { align-items: start; }
 .trend-panel, .city-panel, .comparison-panel, .city-chart-panel, .conditions-panel { padding: 1.25rem; }
+.page-filter-panel { padding: 1rem 1.2rem; margin-bottom: 1rem; }
+.page-filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem; }
+.page-filter-form label { display: grid; min-width: min(100%, 220px); gap: .2rem; color: var(--muted); font-size: .875rem; }
+.page-filter-form select {
+  min-height: 41px; border: 1px solid var(--line); border-radius: 9px;
+  padding: .42rem .65rem; background: var(--header); color: var(--text);
+}
+.filter-period, .retrieval-note { color: var(--muted); font-size: .85rem; margin-top: .5rem; }
+.page-chart-panel { margin-bottom: 1rem; }
+.analytics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.text-link { display: inline-flex; align-items: center; gap: .4rem; color: var(--accent); font-weight: 680; }
+.text-link:hover { text-decoration: underline; text-underline-offset: .15em; }
+.source-note { margin: .25rem 0 1rem; color: var(--muted); font-size: .875rem; }
+.source-note a { color: var(--accent); text-decoration: underline; text-underline-offset: .15em; }
+.table-scroll { overflow-x: auto; margin-top: .65rem; }
+.data-table { width: 100%; border-collapse: collapse; text-align: left; }
+.data-table th, .data-table td { padding: .62rem .55rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.data-table thead th { color: var(--muted); font-size: .82rem; font-weight: 650; }
+.data-table tbody th { font-weight: 700; }
+.data-table tbody th small { display: block; color: var(--muted); font-size: .78rem; font-weight: 500; }
+.data-table tbody a { color: var(--accent); }
+.data-table tbody a:hover { text-decoration: underline; }
+.air-category { display: inline-flex; align-items: center; min-height: 26px; border-radius: 999px;
+  padding: .15rem .55rem; background: var(--panel-soft); color: var(--text); font-size: .82rem; font-weight: 700; }
+.forecast-details { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+.forecast-details li { min-width: 0; }
+.forecast-wind { display: inline-flex; align-items: center; gap: .25rem; color: var(--muted); font-size: .82rem; }
+.extreme-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: .75rem; }
+.extreme-list article { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .15rem .7rem;
+  padding: .75rem; border-radius: 9px; background: var(--panel-soft); }
+.extreme-list article span { color: var(--muted); font-size: .85rem; }
+.extreme-list article strong { grid-column: 1; }
+.extreme-list article b { grid-column: 2; grid-row: 1 / span 2; font-size: 1.1rem; }
+.empty-panel { padding: .8rem; }
 .trend-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .7rem; margin: .75rem 0 .3rem; }
 .trend-value strong { font: 800 1.68rem/1.2 var(--heading); letter-spacing: -.04em; }
 .trend-value span { color: var(--muted); font-size: .875rem; }
@@ -340,6 +374,7 @@ main:focus { outline: none; }
 @media (max-width: 950px) {
   .container { width: calc(100% - 40px); }
   .hero-grid, .report-grid, .city-conditions, .city-history-air { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .analytics-grid { grid-template-columns: 1fr; gap: .8rem; }
   .map-legend { gap: .2rem .5rem; }
   .hero-bottom { align-items: flex-end; }
   .hero-reading .condition { gap: .28rem; }
@@ -350,6 +385,7 @@ main:focus { outline: none; }
   .site-header .header-content { min-height: 0; gap: .55rem .6rem; padding-block: .55rem .38rem; flex-wrap: wrap; }
   .top-nav { order: 2; width: 100%; }
   .top-nav a { padding: .46rem .58rem; }
+  .top-nav { gap: .15rem; }
   .header-actions { gap: .4rem; }
   .page-intro { padding-top: 1.35rem; gap: .55rem; align-items: flex-start; }
   .update-tools { align-self: end; }
@@ -361,6 +397,7 @@ main:focus { outline: none; }
   .live-map-panel .map-stage { height: 65vh; min-height: 380px; }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-block: .8rem; }
   .stat-card, .panel:not(.stat-card) { padding: .9rem; }
+  .extreme-list { grid-template-columns: 1fr; }
   .forecast-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .city-history-air { gap: 0; }
 }

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { formatNumber, formatTimestamp } from "../lib/display";
-import type { Current } from "../lib/weather";
+import { airCategories, formatDay, formatNumber, formatTimestamp, reading } from "../lib/display";
+import type {
+  AirDetails, AirQualityPage, Current, Forecast, NationalDay, RegionalDay, WeatherExtreme,
+} from "../lib/weather";
 
 const apiUrl = process.env.WEATHER_API_URL ?? "http://127.0.0.1:8001";
 
@@ -126,4 +128,153 @@ test("Live Map exposes all city links, temperature and weather layers on desktop
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/villes\/[^/]+$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("forecast page periods start at the current hour and match the weather API", async ({ page, request }) => {
+  const response = await request.get(`${apiUrl}/api/v1/weather/forecast/paris`);
+  expect(response.ok()).toBe(true);
+  const forecast: Forecast = await response.json();
+
+  for (const period of [24, 48, 168]) {
+    const start = new Date();
+    start.setUTCMinutes(0, 0, 0);
+    const end = start.getTime() + period * 3_600_000;
+    const points = forecast.hourly.filter((point) => {
+      const time = Date.parse(point.valid_at);
+      return time >= start.getTime() && time < end;
+    });
+
+    await page.goto(`/previsions?ville=paris&heures=${period}`);
+    await expect(page.getByRole("heading", { name: "Prévisions météo" })).toBeVisible();
+    await expect(page.getByLabel("Période horaire")).toHaveValue(String(period));
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(start);
+    const expectedDays = forecast.daily.filter((day) => day.local_date >= today);
+    const daily = page.locator(".forecast-details time");
+    await expect(daily).toHaveCount(expectedDays.length);
+    for (const [index, day] of expectedDays.entries()) {
+      await expect(daily.nth(index)).toHaveAttribute("datetime", day.local_date);
+    }
+    if (points.length < period) {
+      await expect(page.getByText(`${points.length} échéances disponibles sur ${period}.`)).toBeVisible();
+    }
+    const chart = page.locator(".page-chart-panel .chart-data").first();
+    if (points.some((point) => reading(point.readings, "temperature_2m") !== null)) {
+      await chart.locator("summary").click();
+      const rows = chart.locator("tbody tr");
+      await expect(rows).toHaveCount(points.length);
+      const firstPoint = points[0];
+      await expect(rows.first()).toContainText(formatTimestamp(firstPoint.valid_at));
+      await expect(rows.first()).toContainText(formatNumber(reading(firstPoint.readings, "temperature_2m")));
+      await expect(rows.last()).toContainText(formatTimestamp(points.at(-1)!.valid_at));
+    } else {
+      await expect(page.getByText("Aucune valeur de température disponible sur cette période.")).toBeVisible();
+    }
+  }
+
+  await page.goto("/previsions?ville=inconnue&heures=12");
+  await expect(page.getByText("Ville inconnue : sélectionne une ville du registre.")).toBeVisible();
+  await expect(page.getByText("Période inconnue : sélectionne 24 h, 48 h ou 7 jours.")).toBeVisible();
+});
+
+test("air quality ranking, categories and hourly trend match the API", async ({ page, request }) => {
+  const [listResponse, detailResponse] = await Promise.all([
+    request.get(`${apiUrl}/api/v1/air-quality?limit=100`),
+    request.get(`${apiUrl}/api/v1/air-quality/paris`),
+  ]);
+  expect(listResponse.ok()).toBe(true);
+  expect(detailResponse.ok()).toBe(true);
+  const air: AirQualityPage = await listResponse.json();
+  const details: AirDetails = await detailResponse.json();
+
+  await page.goto("/air?ville=paris");
+  await expect(page.getByRole("heading", { name: "Qualité de l’air" })).toBeVisible();
+  const ranking = page.getByTestId("air-ranking");
+  await expect(ranking.locator("tbody tr")).toHaveCount(air.total);
+  const indexedCities = air.items.filter((item) =>
+    item.status === "fresh" && reading(item.current?.readings, "european_aqi") !== null,
+  );
+  const aqiCount = page.locator(".stat-card").filter({ hasText: "Villes avec un EAQI récent" });
+  await expect(aqiCount.locator(".stat-value")).toHaveText(String(indexedCities.length));
+  const parisRow = ranking.locator("tbody tr").filter({ hasText: "Paris" });
+  await expect(parisRow).toContainText(airCategories[
+    air.items.find((item) => item.location_id === "paris")?.current?.european_aqi_category ?? ""
+  ] ?? "Indice indisponible");
+  await expect(page.getByRole("heading", { name: "Paris · tendance horaire" })).toBeVisible();
+  if (details.current) {
+    await expect(page.locator(".trend-value strong").last())
+      .toContainText(formatNumber(reading(details.current.readings, "european_aqi")));
+  }
+  const chart = page.locator(".page-chart-panel .chart-data");
+  await chart.locator("summary").click();
+  await expect(chart.locator("tbody tr")).toHaveCount(details.hourly.length);
+});
+
+test("analytics periods end at the latest archive day and preserve gaps", async ({ page, request }) => {
+  const region = "Île-de-France";
+  const archive = await request.get(`${apiUrl}/api/v1/analytics/availability`);
+  expect(archive.ok()).toBe(true);
+  const { latest_day: end }: { latest_day: string | null } = await archive.json();
+  if (end === null) {
+    await page.goto("/analyses");
+    await expect(page.getByText("Aucune journée dans l’archive ERA5.")).toBeVisible();
+    return;
+  }
+
+  for (const days of [1, 7, 30]) {
+    const first = new Date(`${end}T00:00:00Z`);
+    first.setUTCDate(first.getUTCDate() - days + 1);
+    const period = { start: first.toISOString().slice(0, 10), end };
+    const queries = ["/national?", "/regional?", "/extremes?"].map((path) =>
+      `${apiUrl}/api/v1/analytics${path}${new URLSearchParams(path === "/regional?" ? { ...period, region } : period)}`,
+    );
+    const [nationalResponse, regionalResponse, extremesResponse] = await Promise.all(queries.map((url) => request.get(url)));
+    expect(nationalResponse.ok()).toBe(true);
+    expect(regionalResponse.ok()).toBe(true);
+    expect(extremesResponse.ok()).toBe(true);
+    const national: NationalDay[] = await nationalResponse.json();
+    const regional: RegionalDay[] = await regionalResponse.json();
+    const extremes: WeatherExtreme[] = await extremesResponse.json();
+
+    await page.goto(`/analyses?periode=${days}&region=${encodeURIComponent(region)}`);
+    await expect(page.getByRole("heading", { name: "Analyses météo" })).toBeVisible();
+    await expect(page.getByLabel("Période historique")).toHaveValue(String(days));
+    await expect(page.getByLabel("Région")).toHaveValue(region);
+    await expect(page.getByText(`Période ERA5 du ${formatDay(period.start)} au ${formatDay(end)}.`)).toBeVisible();
+
+    for (const [sectionId, data, emptyMessage] of [
+      ["titre-national", national, "Aucune donnée nationale sur cette période."],
+      ["titre-regional", regional, "Aucune donnée régionale sur cette période."],
+    ] as const) {
+      const section = page.locator(`[aria-labelledby="${sectionId}"]`);
+      if (data.length === 0) {
+        await expect(section.getByText(emptyMessage)).toBeVisible();
+        continue;
+      }
+      if (data.length < days) {
+        await expect(section.getByText(
+          `Couverture partielle : ${data.length} journée${data.length > 1 ? "s" : ""} sur ${days}.`,
+        )).toBeVisible();
+      }
+      await section.locator("summary").click();
+      const rows = section.locator("tbody tr");
+      await expect(rows).toHaveCount(days);
+      const expected = new Map(data.map((row) => [row.local_date, row.mean_temperature_c]));
+      for (let index = 0; index < days; index++) {
+        const date = new Date(first);
+        date.setUTCDate(first.getUTCDate() + index);
+        const key = date.toISOString().slice(0, 10);
+        await expect(rows.nth(index).locator("th")).toHaveText(formatDay(key));
+        await expect(rows.nth(index).locator("td")).toContainText(formatNumber(expected.get(key)));
+      }
+    }
+
+    const latestExtremes = extremes.filter((item) => item.scope === "national" && item.local_date === end);
+    await expect(page.locator(".extreme-list article")).toHaveCount(latestExtremes.length);
+    for (const extreme of latestExtremes) {
+      const type = extreme.extreme === "coldest" ? "La plus froide" : "La plus chaude";
+      const row = page.locator(".extreme-list article").filter({ hasText: type })
+        .filter({ has: page.getByText(extreme.city, { exact: true }) });
+      await expect(row).toContainText(formatNumber(extreme.temperature_c));
+    }
+  }
 });

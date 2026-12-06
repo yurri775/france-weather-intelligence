@@ -13,6 +13,12 @@ class QuotaTests(unittest.TestCase):
         params.update(forecast_days=28, latitude="48.8,43.3")
         self.assertEqual(request_units(urlencode(params)), 480)
 
+    def test_equivalent_call_estimate_for_hourly_forecast(self):
+        params = {"latitude": "48.8", "forecast_hours": 168, "hourly": "temperature_2m"}
+        self.assertEqual(request_units(urlencode(params)), 100)
+        params["forecast_hours"] = 337
+        self.assertEqual(request_units(urlencode(params)), 108)
+
     @patch.dict("os.environ", {"OPEN_METEO_BUDGET_DAY": "8001"})
     def test_rejects_limits_above_local_maximum(self):
         with self.assertRaisesRegex(ValueError, "OPEN_METEO_BUDGET_DAY"):

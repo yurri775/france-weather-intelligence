@@ -236,5 +236,19 @@
     "action": "accept",
     "actor": "revue_s52",
     "evidence": "Revue independante de la version corrigee : 20/20 clics a 1280x900 et 20/20 taps tactiles a 390x844 avec URL et H1 exacts. Valenciennes accessible par Entree dans les deux tailles. Filtre Hauts-de-France : Lille et Valenciennes ; 40 EAQI a Lille conforme a FastAPI ; 3 contours et 2 marqueurs en carte locale filtree, clavier valide. Paris 5,9 C / ressenti 3,1 C au meme horodatage que FastAPI. Lint, TypeScript et git diff --check OK."
+  },
+  {
+    "at": "2026-12-05T16:02:33.411249+00:00",
+    "task": "S5.3",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "npm lint/typecheck/build and diff check passed; browser/API comparison: forecasts 24/48/168 rows and 7 daily cards, AQI 20 cities and 72 hourly points, analytics 1/7/30 days with 0/1/24 available national and regional rows, extremes match API, empty/stale/outage states visible, 390px layout no overflow. Playwright CLI blocked before assertions by missing libnspr4.so."
+  },
+  {
+    "at": "2026-12-05T16:23:09.047628+00:00",
+    "task": "S5.3",
+    "action": "accept",
+    "actor": "s53-supervisor",
+    "evidence": "Revue independante acceptee : 168 previsions horaires et 7 journaliere pour Paris; navigateur 24/48/168 lignes et 7 cartes, 20 villes AQI, categories API conformes, EAQI Paris 48, 72 points horaires; analytics 1/7/30 jours conformes a l API (0/1/24 lignes), etats vide/partiel/erreur/obsolescence verifies avec API ephemere. npm lint/typecheck/build et git diff --check OK. Playwright CLI bloque avant assertions: libnspr4.so manquante."
   }
 ]

@@ -82,10 +82,10 @@ def parse_series(payload, name, units, parse_time, interval, length):
 
 def fetch_forecast(client, city):
     location = {
-        "latitude": city["latitude"], "longitude": city["longitude"], "forecast_days": 7,
+        "latitude": city["latitude"], "longitude": city["longitude"],
     }
     hourly = client.request(city, urlencode({
-        **location, "timezone": "GMT", "hourly": ",".join(HOURLY),
+        **location, "timezone": "GMT", "forecast_hours": 168, "hourly": ",".join(HOURLY),
     }))
     if not isinstance(hourly, dict) or hourly.get("utc_offset_seconds") != 0:
         raise ValueError("Expected UTC hourly forecast")
@@ -95,7 +95,8 @@ def fetch_forecast(client, city):
         timedelta(hours=1), 168,
     )
     daily = client.request(city, urlencode({
-        **location, "timezone": city["timezone"], "timeformat": "unixtime", "daily": ",".join(DAILY),
+        **location, "timezone": city["timezone"], "forecast_days": 7,
+        "timeformat": "unixtime", "daily": ",".join(DAILY),
     }))
     offset = daily.get("utc_offset_seconds") if isinstance(daily, dict) else None
     if type(offset) is not int or abs(offset) >= 86400:

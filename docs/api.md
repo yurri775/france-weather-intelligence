@@ -25,10 +25,11 @@ port 8001 on loopback and uses the PostgreSQL reader account.
 | `/api/v1/air-quality` | Paged city estimates for the current UTC hour |
 | `/api/v1/air-quality/{city_id}` | A city's current estimate and three days of hourly CAMS values |
 | `/api/v1/weather/compare` | Current temperatures and optional daily ERA5 history for selected cities |
+| `/api/v1/analytics/availability` | Most recent local calendar date with ERA5 aggregates, or `latest_day: null` for an empty archive |
 | `/api/v1/analytics/national` | Temperature aggregates across covered cities |
 | `/api/v1/analytics/regional` | Temperature aggregates by region |
 | `/api/v1/analytics/extremes` | Cities tied for the lowest and highest temperatures |
-| `/api/v1/pipeline/status` | Latest attempt and last successful run for each data collector |
+| `/api/v1/pipeline/status` | Latest attempt and last successful run for each data collector. An attempt whose owning connection has disappeared is reported as interrupted. |
 | `/api/v1/data/freshness` | Freshness by active city and dataset |
 
 The three list routes return `items`, `total`, `limit` and `offset` in stable city ID order. `total` counts all cities matching the filters. Use `limit` from 1 to 100 (default 20), `offset` from 0 to 10,000 (default 0), `region` for an exact case-insensitive region name and `q` for a literal case-insensitive substring in the city name or ID. A page beyond the results has an empty list and keeps the total.
@@ -43,7 +44,7 @@ The `/v1/weather/...` compatibility routes retain their response shapes, includi
 
 `/ready` returns `{"status":"ready"}` once the reader role can access the required relations. It returns 503 when PostgreSQL or a required relation is unavailable. The probe checks the schema and permissions and works with empty tables. Apply the [dbt setup](dbt.md) before checking readiness.
 
-Current weather reports validity and retrieval timestamps, source, interval in seconds and freshness. A sample is stale after 30 minutes from validity. A configured city with no stored sample is unavailable and has null weather fields. The canonical routes include units by measurement name. Unknown or inactive cities return 404, malformed IDs or filters return 422 and database failures return 503.
+Current weather reports validity and retrieval timestamps, source, interval in seconds and freshness. A sample is stale after 30 minutes from validity. Observations with a validity time in the future are skipped when serving current conditions. A configured city with no eligible sample is unavailable and has null weather fields. The canonical routes include units by measurement name. Unknown or inactive cities return 404, malformed IDs or filters return 422 and database failures return 503.
 
 Airflow schedules the collector every ten minutes.
 It uses the shared Open-Meteo request budget. API requests read persisted
@@ -54,7 +55,7 @@ Run `python3 scripts/check-api-v1.py` to verify the canonical OpenAPI paths, pag
 
 ## Forecasts and history
 
-- `GET /v1/weather/forecast/paris` returns the latest stored forecast with 168 UTC hourly points and seven local calendar days. It includes the source and retrieval timestamp. Refresh the forecast with `docker compose run --rm collector --forecast`.
+- `GET /v1/weather/forecast/paris` returns the latest stored forecast with 168 UTC hourly points starting at the hour of collection and seven local calendar days. It includes the source and retrieval timestamp. Refresh the forecast with `docker compose run --rm collector --forecast`.
 - `GET /v1/weather/history/paris?start=2026-11-26&end=2026-11-26` returns stored ERA5 hourly values for an inclusive UTC date range. Request up to 31 complete days in the past. Compare `available_hours` with `expected_hours` to detect gaps. Use the documented history backfill to load dates before querying them.
 
 The canonical history response adds `coverage` with `complete`, `partial` or `unavailable`. The canonical forecast response adds separate hourly and daily units and reports a stored forecast as stale after 12 hours from retrieval. Sunrise and sunset values are ISO 8601 timestamps in UTC.

@@ -18,7 +18,7 @@ LATEST_CURRENT = """
     LEFT JOIN LATERAL (
         SELECT valid_at, retrieved_at, source, interval_seconds, readings
         FROM raw.weather_current
-        WHERE location_id = l.location_id
+        WHERE location_id = l.location_id AND valid_at <= now()
         ORDER BY valid_at DESC, retrieved_at DESC, source
         LIMIT 1
     ) w ON true
@@ -175,6 +175,10 @@ def compare_cities(city_ids: list[str], start: date | None, end: date | None):
         WHERE c.location_id = ANY(%(city_ids)s::text[])
         ORDER BY array_position(%(city_ids)s::text[], c.location_id)
     """, {"city_ids": city_ids, "start": start, "end": end})
+
+
+def latest_archive_day() -> date | None:
+    return query("SELECT max(local_date) AS latest_day FROM analytics.mart_regional_weather")[0]["latest_day"]
 
 
 def national_weather(start: date, end: date):

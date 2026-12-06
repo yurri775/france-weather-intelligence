@@ -146,7 +146,7 @@ def check_analytics(get):
     paths = get("/openapi.json")["paths"]
     expected = {
         "/api/v1/weather/compare", "/api/v1/analytics/national",
-        "/api/v1/analytics/regional", "/api/v1/analytics/extremes",
+        "/api/v1/analytics/regional", "/api/v1/analytics/extremes", "/api/v1/analytics/availability",
         "/api/v1/pipeline/status", "/api/v1/data/freshness",
     }
     assert all("get" in paths[path] for path in expected)
@@ -243,12 +243,33 @@ def check_degraded_warehouse(get):
     current_run = next(run for run in runs["pipelines"] if run["pipeline_name"] == "weather_current_ingestion")
     assert current_run["status"] == "partial" and current_run["error_count"] == 1
     assert current_run["finished_at"] and current_run["last_success_at"]
-    assert sum(run["status"] == "not_run" for run in runs["pipelines"]) == 3
+    forecast_run = next(run for run in runs["pipelines"] if run["pipeline_name"] == "weather_forecast_ingestion")
+    assert forecast_run["status"] == "interrupted" and forecast_run["duration_seconds"] is None
+    assert sum(run["status"] == "not_run" for run in runs["pipelines"]) == 2
 
     readings = get("/api/v1/data/freshness?dataset=weather_current")
     assert readings["total"] == 4 and readings["counts"] == {"fresh": 1, "stale": 1, "future": 1, "missing": 1}
     states = {row["location_id"]: row["status"] for row in readings["items"]}
     assert states == {"test-city": "missing", "stale-city": "stale", "fresh-city": "fresh", "future-city": "future"}
+    current = get("/api/v1/weather/current/future-city")
+    assert current["status"] == "fresh" and current["readings"]["temperature_2m"] == 7
+    compared = get("/api/v1/weather/compare?city_id=future-city&city_id=stale-city")
+    assert compared["cities"][0]["current"]["temperature_c"] == 7
+    assert get("/api/v1/analytics/availability") == {"latest_day": "2026-11-25"}
+
+    expected_air = {"test-city": "unavailable", "fresh-city": "fresh", "stale-city": "stale", "future-city": "unavailable"}
+    air = get("/api/v1/air-quality")
+    assert {row["location_id"]: row["status"] for row in air["items"]} == expected_air
+    for city, status in expected_air.items():
+        details = get(f"/api/v1/air-quality/{city}")
+        assert details["status"] == status
+    assert get("/api/v1/air-quality/test-city")["current"] is None
+    assert get("/api/v1/air-quality/fresh-city")["current"]["readings"]["european_aqi"] == 0
+    air_ops = get("/api/v1/data/freshness?dataset=air_quality")
+    assert {row["location_id"]: row["status"] for row in air_ops["items"]} == {
+        city: "missing" if state == "unavailable" else state for city, state in expected_air.items()
+    }
+
     stale = get("/api/v1/data/freshness?dataset=weather_current&status=stale&limit=1")
     assert stale["total"] == 1 and stale["items"][0]["location_id"] == "stale-city"
     comparison = get("/api/v1/weather/compare?city_id=test-city&city_id=stale-city&day=2026-11-25")
@@ -258,7 +279,7 @@ def check_degraded_warehouse(get):
     assert [row["location_id"] for row in extremes] == ["stale-city", "test-city"]
     national = get("/api/v1/analytics/national?day=2026-11-25")
     assert national[0]["cities_available"] == 2 and national[0]["mean_temperature_c"] == 8
-    print("S4.2 fixtures verified: partial and not-run pipelines, stale/missing/future data, and tied extremes.")
+    print("API fixtures verified: orphaned/partial pipelines, archive availability, current weather fallback, air freshness and ties.")
 
 
 def main():
@@ -290,7 +311,7 @@ def main():
             "/api/v1/weather/compare?city_id=lille&city_id=paris",
             "/api/v1/analytics/national?day=2026-11-25",
             "/api/v1/analytics/regional?day=2026-11-25",
-            "/api/v1/analytics/extremes?day=2026-11-25",
+            "/api/v1/analytics/extremes?day=2026-11-25", "/api/v1/analytics/availability",
             "/api/v1/pipeline/status", "/api/v1/data/freshness",
         ):
             assert get(path, 503) == {"detail": "Warehouse unavailable"}

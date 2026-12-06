@@ -48,8 +48,17 @@ export interface AirPoint {
 export interface AirSummary {
   location_id: string;
   city: string;
+  region: string;
+  timezone: string;
   status: Freshness;
   current: AirPoint | null;
+}
+
+export interface AirQualityPage extends Page<AirSummary> {
+  domain: string;
+  source: string;
+  attribution: Record<string, string>;
+  units: Record<string, string>;
 }
 
 export interface AirDetails extends Pick<AirSummary, "location_id" | "status" | "current"> {
@@ -61,11 +70,14 @@ export interface AirDetails extends Pick<AirSummary, "location_id" | "status" | 
 }
 
 export interface Forecast {
+  location_id: string;
   source: string;
   retrieved_at: string;
   status: Freshness;
   hourly: { valid_at: string; readings: Readings }[];
   daily: { local_date: string; timezone: string; readings: Readings }[];
+  hourly_units: Record<string, string>;
+  daily_units: Record<string, string>;
 }
 
 export interface History {
@@ -80,6 +92,22 @@ export interface NationalDay {
   local_date: string;
   cities_available: number;
   mean_temperature_c: number;
+  min_temperature_c: number;
+  max_temperature_c: number;
+}
+
+export interface RegionalDay extends NationalDay {
+  region: string;
+}
+
+export interface WeatherExtreme {
+  local_date: string;
+  scope: "national" | "regional";
+  region: string | null;
+  extreme: "coldest" | "hottest";
+  location_id: string;
+  city: string;
+  temperature_c: number;
 }
 
 export interface Comparison {
@@ -123,6 +151,36 @@ async function list<T extends Page<unknown>>(path: string): Promise<Result<T>> {
   return { kind: "ok", value: { ...first.value, items } };
 }
 
+export function loadCities() {
+  return list<Page<City>>("/api/v1/cities");
+}
+
+export function loadForecast(id: string) {
+  return read<Forecast>(`/api/v1/weather/forecast/${encodeURIComponent(id)}`);
+}
+
+export function loadAirQuality() {
+  return list<AirQualityPage>("/api/v1/air-quality");
+}
+
+export function loadAirDetails(id: string) {
+  return read<AirDetails>(`/api/v1/air-quality/${encodeURIComponent(id)}`);
+}
+
+export function loadArchiveAvailability() {
+  return read<{ latest_day: string | null }>("/api/v1/analytics/availability");
+}
+
+export function loadAnalytics(start: string, end: string, region: string) {
+  const dates = new URLSearchParams({ start, end });
+  const regional = new URLSearchParams({ start, end, region });
+  return Promise.all([
+    read<NationalDay[]>(`/api/v1/analytics/national?${dates}`),
+    read<RegionalDay[]>(`/api/v1/analytics/regional?${regional}`),
+    read<WeatherExtreme[]>(`/api/v1/analytics/extremes?${dates}`),
+  ] as const);
+}
+
 function archiveDates() {
   const today = new Date();
   const day = (ago: number) => new Date(
@@ -133,9 +191,9 @@ function archiveDates() {
 
 export function loadOverview() {
   return Promise.all([
-    list<Page<City>>("/api/v1/cities"),
+    loadCities(),
     list<CurrentPage>("/api/v1/weather/current"),
-    list<Page<AirSummary>>("/api/v1/air-quality"),
+    loadAirQuality(),
     read<NationalDay[]>(`/api/v1/analytics/national?${archiveDates()}`),
   ] as const);
 }
@@ -146,12 +204,11 @@ export function loadComparison(ids: [string, string]) {
 }
 
 export function loadCity(id: string) {
-  const city = encodeURIComponent(id);
   return Promise.all([
-    read<City>(`/api/v1/cities/${city}`),
-    read<Current>(`/api/v1/weather/current/${city}`),
-    read<Forecast>(`/api/v1/weather/forecast/${city}`),
-    read<History>(`/api/v1/weather/history/${city}?${archiveDates()}`),
-    read<AirDetails>(`/api/v1/air-quality/${city}`),
+    read<City>(`/api/v1/cities/${encodeURIComponent(id)}`),
+    read<Current>(`/api/v1/weather/current/${encodeURIComponent(id)}`),
+    loadForecast(id),
+    read<History>(`/api/v1/weather/history/${encodeURIComponent(id)}?${archiveDates()}`),
+    loadAirDetails(id),
   ] as const);
 }

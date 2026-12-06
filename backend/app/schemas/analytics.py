@@ -68,6 +68,10 @@ class ComparisonFilters(DateFilters):
         return self
 
 
+class ArchiveAvailability(BaseModel):
+    latest_day: date | None
+
+
 class NationalWeather(BaseModel):
     local_date: date
     cities_available: int

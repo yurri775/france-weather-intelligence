@@ -9,7 +9,7 @@ from {{ ref('stg_locations') }} l
 left join lateral (
     select *
     from {{ ref('stg_weather_current') }} w
-    where w.location_id = l.location_id
+    where w.location_id = l.location_id and w.valid_at <= now()
     order by w.valid_at desc, w.retrieved_at desc, w.source
     limit 1
 ) w on true
