@@ -1,7 +1,9 @@
 import { Activity, ThermometerSnowflake, ThermometerSun } from "lucide-react";
 import { MetricChart } from "../../components/temperature-chart";
 import { Notice } from "../../components/weather-ui";
-import { formatDay, formatValue } from "../../lib/display";
+import { formatDay } from "../../lib/display";
+import { displayNumber, displayUnit, formatMeasure, type Units } from "../../lib/preferences";
+import { readPreferences } from "../../lib/user-settings";
 import { loadAnalytics, loadArchiveAvailability, loadCities, value } from "../../lib/weather";
 import type { NationalDay } from "../../lib/weather";
 
@@ -16,16 +18,18 @@ function archiveDays(end: string, count: number) {
   });
 }
 
-function temperatureTrend(days: string[], rows: NationalDay[]) {
+function temperatureTrend(days: string[], rows: NationalDay[], units: Units) {
   const values = new Map(rows.map((row) => [row.local_date, row.mean_temperature_c]));
-  return days.map((day) => ({ label: formatDay(day), value: values.get(day) ?? null }));
+  return days.map((day) => ({ label: formatDay(day), value: displayNumber(values.get(day), "°C", units) }));
 }
 
 export default async function AnalyticsPage({
   searchParams,
 }: { searchParams: Promise<{ periode?: string; region?: string }> }) {
-  const filters = await searchParams;
-  const [citiesResult, archiveResult] = await Promise.all([loadCities(), loadArchiveAvailability()]);
+  const [filters, citiesResult, archiveResult, preferences] = await Promise.all([
+    searchParams, loadCities(), loadArchiveAvailability(), readPreferences(),
+  ]);
+  const unit = displayUnit("°C", preferences);
   const cities = value(citiesResult)?.items ?? [];
   const regions = [...new Set(cities.map((city) => city.region))].sort((a, b) => a.localeCompare(b, "fr"));
   const period = periods.find((item) => String(item) === filters.periode) ?? 7;
@@ -86,22 +90,22 @@ export default async function AnalyticsPage({
       <section className="stat-grid" aria-label="Dernière journée analytique disponible">
         <article className="panel stat-card stat-blue">
           <div className="stat-heading"><h2>Moyenne des villes suivies</h2><span><Activity size={19} aria-hidden /></span></div>
-          <strong className="stat-value">{formatValue(latestNational?.mean_temperature_c ?? null, "°C")}</strong>
+          <strong className="stat-value">{formatMeasure(latestNational?.mean_temperature_c, "°C", preferences)}</strong>
           <p>{latestNational ? `${latestNational.cities_available} villes · ${formatDay(latestNational.local_date)}` : "Aucune journée disponible"}</p>
         </article>
         <article className="panel stat-card stat-cyan">
           <div className="stat-heading"><h2>Moyenne · {selectedRegion}</h2><span><Activity size={19} aria-hidden /></span></div>
-          <strong className="stat-value">{formatValue(latestRegional?.mean_temperature_c ?? null, "°C")}</strong>
+          <strong className="stat-value">{formatMeasure(latestRegional?.mean_temperature_c, "°C", preferences)}</strong>
           <p>{latestRegional ? `${latestRegional.cities_available} villes · ${formatDay(latestRegional.local_date)}` : "Aucune journée disponible"}</p>
         </article>
         <article className="panel stat-card stat-cyan">
           <div className="stat-heading"><h2>Minimum du jour</h2><span><ThermometerSnowflake size={19} aria-hidden /></span></div>
-          <strong className="stat-value">{formatValue(latestNational?.min_temperature_c ?? null, "°C")}</strong>
+          <strong className="stat-value">{formatMeasure(latestNational?.min_temperature_c, "°C", preferences)}</strong>
           <p>{coldestCities.join(", ") || "Aucun extrême"}</p>
         </article>
         <article className="panel stat-card stat-gold">
           <div className="stat-heading"><h2>Maximum du jour</h2><span><ThermometerSun size={19} aria-hidden /></span></div>
-          <strong className="stat-value">{formatValue(latestNational?.max_temperature_c ?? null, "°C")}</strong>
+          <strong className="stat-value">{formatMeasure(latestNational?.max_temperature_c, "°C", preferences)}</strong>
           <p>{hottestCities.join(", ") || "Aucun extrême"}</p>
         </article>
       </section>
@@ -116,8 +120,8 @@ export default async function AnalyticsPage({
           {nationalResult?.kind === "unavailable" ? <Notice error>Analyses nationales indisponibles.</Notice>
             : national?.length ? (
             <MetricChart label="Tendance des températures moyennes des villes suivies"
-              metric="Température moyenne" unit="°C"
-              points={temperatureTrend(days, national)} />
+              metric="Température moyenne" unit={unit}
+              points={temperatureTrend(days, national, preferences)} />
             ) : <Notice>{nationalResult?.kind === "ok" ? "Aucune donnée nationale sur cette période." : "Aucune analyse nationale à afficher."}</Notice>}
         </section>
 
@@ -130,8 +134,8 @@ export default async function AnalyticsPage({
           {regionalResult?.kind === "unavailable" ? <Notice error>Analyses régionales indisponibles.</Notice>
             : regional?.length ? (
             <MetricChart label={`Tendance des températures moyennes de ${selectedRegion}`}
-              metric="Température moyenne" unit="°C"
-              points={temperatureTrend(days, regional)} />
+              metric="Température moyenne" unit={unit}
+              points={temperatureTrend(days, regional, preferences)} />
             ) : <Notice>{regionalResult?.kind === "ok" ? "Aucune donnée régionale sur cette période." : "Aucune analyse régionale à afficher."}</Notice>}
         </section>
       </div>
@@ -146,7 +150,7 @@ export default async function AnalyticsPage({
               <article key={`${item.local_date}-${item.extreme}-${item.location_id}`}>
                 <span>{item.extreme === "coldest" ? "La plus froide" : "La plus chaude"}</span>
                 <strong>{item.city}</strong>
-                <b>{formatValue(item.temperature_c, "°C")}</b>
+                <b>{formatMeasure(item.temperature_c, "°C", preferences)}</b>
               </article>
             ))}
           </div>

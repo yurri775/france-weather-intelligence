@@ -3,7 +3,8 @@
 import { MapPin, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { formatValue, reading } from "../lib/display";
+import { reading } from "../lib/display";
+import { formatMeasure, type Units } from "../lib/preferences";
 import type { City, Current } from "../lib/weather";
 import { Condition, FreshnessBadge, Notice } from "./weather-ui";
 
@@ -11,7 +12,7 @@ function normalized(text: string) {
   return text.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 }
 
-export function CityList({ cities, observations }: { cities: City[]; observations: Current[] }) {
+export function CityList({ cities, observations, units }: { cities: City[]; observations: Current[]; units: Units }) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(false);
   const byCity = new Map(observations.map((observation) => [observation.location_id, observation]));
@@ -48,7 +49,7 @@ export function CityList({ cities, observations }: { cities: City[]; observation
                 <span className="city-list-reading">
                   {current?.status === "stale" && <FreshnessBadge status="stale" />}
                   <Condition code={reading(current?.readings, "weather_code")} size={19} />
-                  <strong>{formatValue(reading(current?.readings, "temperature_2m"), "°")}</strong>
+                  <strong>{formatMeasure(reading(current?.readings, "temperature_2m"), "°", units)}</strong>
                 </span>
               </Link>
             </li>

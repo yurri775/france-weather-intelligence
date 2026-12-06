@@ -38,5 +38,5 @@ services:
 networks:
   warehouse:
     external: true
-    name: france-weather-intelligence_warehouse
+    name: ${WEATHER_WAREHOUSE_NETWORK:-france-weather-intelligence_warehouse}
   weather_egress:

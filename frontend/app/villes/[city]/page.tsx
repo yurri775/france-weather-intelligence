@@ -8,6 +8,8 @@ import { TemperatureChart } from "../../../components/temperature-chart";
 import { Condition, FreshnessBadge, Notice, Source, Temperature } from "../../../components/weather-ui";
 import { airCategories, average, formatClock, formatDay, formatTimestamp, formatValue, reading } from "../../../lib/display";
 import { loadCity, value } from "../../../lib/weather";
+import { displayNumber, displayUnit, formatMeasure } from "../../../lib/preferences";
+import { readPreferences } from "../../../lib/user-settings";
 
 function localDate(date: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("fr-FR", {
@@ -19,17 +21,19 @@ function localDate(date: Date, timeZone: string) {
 export default async function CityDetails({ params }: { params: Promise<{ city: string }> }) {
   const { city: id } = await params;
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || id.length > 80) notFound();
-  const [cityResult, currentResult, forecastResult, historyResult, airResult] = await loadCity(id);
+  const [readings, preferences] = await Promise.all([loadCity(id), readPreferences()]);
+  const [cityResult, currentResult, forecastResult, historyResult, airResult] = readings;
   if (cityResult.kind === "missing") notFound();
 
   const city = value(cityResult);
   if (!city) return (
     <div className="page-intro"><div><h1>Ville indisponible</h1>
       <Notice error>Connexion à l’API météo indisponible.</Notice>
-      <Link href="/" className="primary-button">Vue d’ensemble</Link></div><Refresh /></div>
+      <Link href="/" className="primary-button">Vue d’ensemble</Link></div><Refresh automatic={preferences.autoRefresh} /></div>
   );
 
   const conditions = value(currentResult);
+  const unit = conditions?.units?.temperature_2m ?? "°C";
   const forecast = value(forecastResult);
   const air = value(airResult);
   const history = value(historyResult);
@@ -67,17 +71,17 @@ export default async function CityDetails({ params }: { params: Promise<{ city: 
           <h1>{city.city}</h1>
           <p><MapPin size={17} aria-hidden /> {city.region}</p>
         </div>
-        <Refresh />
+        <Refresh automatic={preferences.autoRefresh} />
       </div>
 
       <div className="city-conditions">
         <section className={`hero city-hero ${id === "paris" ? "paris-backdrop" : ""}`} aria-labelledby="titre-conditions">
-          <div className="hero-top"><span>Conditions actuelles</span><FreshnessBadge status={conditions?.status ?? "unavailable"} /></div>
+          <div className="hero-top"><span>Conditions actuelles</span><FreshnessBadge status={conditions?.status ?? "unavailable"} announce /></div>
           <div className="hero-main">
             <h2 id="titre-conditions" className="sr-only">Conditions actuelles à {city.city}</h2>
             <div className="hero-reading">
-              <Temperature amount={reading(conditions?.readings, "temperature_2m")}
-                unit={conditions?.units?.temperature_2m ?? "°C"} testId="city-temperature" />
+              <Temperature amount={displayNumber(reading(conditions?.readings, "temperature_2m"), unit, preferences)}
+                unit={displayUnit(unit, preferences)} testId="city-temperature" />
               <Condition code={reading(conditions?.readings, "weather_code")} label size={34} />
             </div>
             <Source source={conditions?.source ?? null} validAt={conditions?.valid_at ?? null}
@@ -91,7 +95,7 @@ export default async function CityDetails({ params }: { params: Promise<{ city: 
             {metrics.map((metric) => (
               <div key={metric.key}>
                 <dt><metric.icon size={17} aria-hidden />{metric.title}</dt>
-                <dd>{formatValue(reading(conditions?.readings, metric.key), conditions?.units?.[metric.key] ?? metric.unit)}</dd>
+                <dd>{formatMeasure(reading(conditions?.readings, metric.key), conditions?.units?.[metric.key] ?? metric.unit, preferences)}</dd>
               </div>
             ))}
           </dl>
@@ -109,7 +113,7 @@ export default async function CityDetails({ params }: { params: Promise<{ city: 
           {forecast && <p>Open-Meteo · collecté le {formatTimestamp(forecast.retrieved_at, city.timezone)}</p>}
         </div>{forecast && <FreshnessBadge status={forecast.status} />}</div>
         {forecast
-          ? <TemperatureChart label={`Prévisions horaires à ${city.city}, en Celsius`}
+          ? <TemperatureChart label={`Prévisions horaires à ${city.city}`} units={preferences}
               points={hours.map((point) => ({
                 label: formatClock(point.valid_at, city.timezone), temperature: reading(point.readings, "temperature_2m"),
               }))} />
@@ -125,8 +129,8 @@ export default async function CityDetails({ params }: { params: Promise<{ city: 
               <li key={day.local_date}>
                 <time dateTime={day.local_date}>{formatDay(day.local_date, true)}</time>
                 <Condition code={reading(day.readings, "weather_code")} size={27} />
-                <div><span>{formatValue(reading(day.readings, "temperature_2m_min"), "°")}</span>
-                  <strong>{formatValue(reading(day.readings, "temperature_2m_max"), "°")}</strong></div>
+                <div><span>{formatMeasure(reading(day.readings, "temperature_2m_min"), "°", preferences)}</span>
+                  <strong>{formatMeasure(reading(day.readings, "temperature_2m_max"), "°", preferences)}</strong></div>
                 <span className="rain-chance"><Droplets size={15} aria-hidden />
                   {formatValue(reading(day.readings, "precipitation_probability_max"), "%")}</span>
               </li>
@@ -139,7 +143,7 @@ export default async function CityDetails({ params }: { params: Promise<{ city: 
         <section className="panel city-chart-panel" aria-labelledby="titre-historique">
           <div className="panel-heading"><div><h2 id="titre-historique">Historique des températures</h2>
             <p>Moyenne des relevés par jour UTC · ERA5</p></div><Thermometer size={21} aria-hidden className="panel-symbol" /></div>
-          {history ? <TemperatureChart label={`Historique ERA5 des températures à ${city.city}, en Celsius`}
+          {history ? <TemperatureChart label={`Historique ERA5 des températures à ${city.city}`} units={preferences}
             points={[...historyDays].map(([day, values]) => ({ label: formatDay(day), temperature: average(values) }))} />
             : <Notice error={historyResult.kind === "unavailable"}>Historique indisponible.</Notice>}
         </section>

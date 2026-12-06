@@ -189,6 +189,44 @@ function archiveDates() {
   return new URLSearchParams({ start: day(30), end: day(1) });
 }
 
+interface PipelineRun {
+  pipeline_name: string;
+  status: string;
+  started_at: string | null;
+  duration_seconds: number | null;
+  last_success_at: string | null;
+  records_received: number | null;
+  records_inserted: number | null;
+  records_updated: number | null;
+  records_unchanged: number | null;
+  error_count: number | null;
+}
+
+type DataStatus = "fresh" | "stale" | "future" | "missing";
+
+interface FreshnessRow {
+  location_id: string;
+  city: string;
+  dataset: string;
+  data_at: string | null;
+  max_age_minutes: number;
+  age_minutes: number | null;
+  status: DataStatus;
+}
+
+interface FreshnessPage extends Page<FreshnessRow> {
+  counts: Record<DataStatus, number>;
+}
+
+export function loadOperations() {
+  return Promise.all([
+    read<{ status: string; pipelines: PipelineRun[] }>("/api/v1/pipeline/status"),
+    list<FreshnessPage>("/api/v1/data/freshness"),
+    read<{ status: string }>("/health"),
+    read<{ status: string }>("/ready"),
+  ] as const);
+}
+
 export function loadOverview() {
   return Promise.all([
     loadCities(),

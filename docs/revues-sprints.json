@@ -250,5 +250,33 @@
     "action": "accept",
     "actor": "s53-supervisor",
     "evidence": "Revue independante acceptee : 168 previsions horaires et 7 journaliere pour Paris; navigateur 24/48/168 lignes et 7 cartes, 20 villes AQI, categories API conformes, EAQI Paris 48, 72 points horaires; analytics 1/7/30 jours conformes a l API (0/1/24 lignes), etats vide/partiel/erreur/obsolescence verifies avec API ephemere. npm lint/typecheck/build et git diff --check OK. Playwright CLI bloque avant assertions: libnspr4.so manquante."
+  },
+  {
+    "at": "2026-12-06T15:18:37.664203+00:00",
+    "task": "S5.4",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Build de production, ESLint et TypeScript valides. make quality: 32 tests. Compteurs des quatre collecteurs vérifiés contre raw.ingestion_runs. Compte viewer: six DAGs et dernière validation dbt lue sur Airflow. Playwright: scénario Opérations validé et scénario Paramètres validé après ciblage des listes par leur rôle, avec rechargement, Lyon, Fahrenheit, mph et largeur mobile."
+  },
+  {
+    "at": "2026-12-06T15:22:16.692353+00:00",
+    "task": "S5.4",
+    "action": "accept",
+    "actor": "revue_s54",
+    "evidence": "Revue indépendante acceptée. Build Next.js en copie isolée et Playwright ciblé 2/2. Le journal SQL et FastAPI concordent pour la collecte météo 91ecb08e, 20 reçues, 20 identiques, 0 erreur. Les six DAG sont lisibles avec le compte viewer. Airflow REST et task_instance confirment la validation dbt du run du 6 décembre à 15:10 UTC au statut success. Thème clair, Fahrenheit, mph, Lyon et mode manuel persistés après rechargement, affichage mobile vérifié. Le script de configuration a passé 6 cas indépendants en répertoire temporaire, dont les identifiants vides du modèle et la préservation des accès personnalisés."
+  },
+  {
+    "at": "2026-12-06T16:04:58.443973+00:00",
+    "task": "S6.1",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Premier parcours isolé scripts/check-installation.py terminé avec code 0 depuis des volumes neufs. Quatre collectes Open-Meteo pour 20 villes, notamment 14 400 points ERA5. dbt build 19 modèles et 48 tests. Cycle Airflow et validation dbt liés au même UUID. npm ci et build Next.js contrôlés avec Accueil, Opérations et Paramètres à HTTP 200. Redémarrage PostgreSQL et restauration identiques pour les neuf tables brutes, avec accès API conservé. SQLite fonctionnel pendant le test, Redis ancien répond PONG, ports séparés et identifiants des conteneurs existants conservés. Superset était en boucle de redémarrage au premier contrôle. Volumes de test supprimés. make quality 32 tests."
+  },
+  {
+    "at": "2026-12-06T16:09:54.493891+00:00",
+    "task": "S6.1",
+    "action": "accept",
+    "actor": "revue_s61",
+    "evidence": "Rejeu indépendant de scripts/check-installation.py, code 0 sur deux projets Docker isolés et ports 32779/32778. Collectes de 20 villes, 14 400 lignes ERA5, 3 500 points de prévision, 1 440 points air, dbt 67 PASS et validation Airflow liée à cd3229bd-061a-4f99-8509-e9599f39a46e. Empreintes des neuf tables identiques après redémarrage et restauration. Lecture API réelle et restrictions des rôles restaurées, vérifiées en SQL. SQLite fonctionne en parallèle. npm ci et build, trois pages HTTP 200. Nettoyage complet, IDs des services existants conservés, Redis PONG et endpoints actuels HTTP 200. Superset était déjà en boucle au premier contrôle."
   }
 ]

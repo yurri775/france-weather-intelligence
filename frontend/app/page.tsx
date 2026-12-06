@@ -9,17 +9,22 @@ import { TemperatureChart } from "../components/temperature-chart";
 import { Condition, FreshnessBadge, Notice, Source, Temperature } from "../components/weather-ui";
 import { average, formatDay, formatTimestamp, formatValue, reading } from "../lib/display";
 import { loadComparison, loadOverview, value } from "../lib/weather";
+import { displayNumber, displayUnit, formatMeasure } from "../lib/preferences";
+import { readPreferences } from "../lib/user-settings";
 
 export default async function Overview({
   searchParams,
 }: { searchParams: Promise<{ ville1?: string; ville2?: string }> }) {
-  const [results, filters] = await Promise.all([loadOverview(), searchParams]);
+  const [results, filters, preferences] = await Promise.all([loadOverview(), searchParams, readPreferences()]);
   const [cityResult, currentResult, airResult, trendResult] = results;
   const cities = value(cityResult)?.items ?? [];
   const currentPage = value(currentResult);
   const observations = currentPage?.items ?? [];
   const byCity = new Map(observations.map((observation) => [observation.location_id, observation]));
-  const paris = byCity.get("paris");
+  const favorite = cities.find((city) => city.location_id === preferences.favorite);
+  const focusId = favorite?.location_id ?? "paris";
+  const focusName = favorite?.city ?? "Paris";
+  const focus = byCity.get(focusId);
   const fresh = observations.filter((item) => item.status === "fresh");
   const temperatures = fresh.flatMap((item) => {
     const temp = reading(item.readings, "temperature_2m");
@@ -79,7 +84,7 @@ export default async function Overview({
               : <span>Collecte indisponible</span>}
             <span className={`update-dot${fresh.length ? " has-fresh" : ""}`}>{fresh.length} relevés à jour</span>
           </div>
-          <Refresh />
+          <Refresh automatic={preferences.autoRefresh} />
         </div>
       </div>
 
@@ -88,29 +93,30 @@ export default async function Overview({
       )}
 
       <div className="hero-grid">
-        <section className="hero paris-backdrop" aria-labelledby="titre-paris">
-          <div className="hero-top"><span><MapPin size={16} aria-hidden /> Île-de-France</span>
-            <FreshnessBadge status={paris?.status ?? "unavailable"} /></div>
+        <section className={`hero${focusId === "paris" ? " paris-backdrop" : ""}`} aria-labelledby="titre-ville">
+          <div className="hero-top"><span><MapPin size={16} aria-hidden /> {favorite?.region ?? "Île-de-France"}</span>
+            <FreshnessBadge status={focus?.status ?? "unavailable"} announce /></div>
           <div className="hero-main">
-            <h2 id="titre-paris">Paris</h2>
+            <h2 id="titre-ville">{focusName}</h2>
             <div className="hero-reading">
-              <Temperature amount={reading(paris?.readings, "temperature_2m")} unit={unit} testId="overview-temperature" />
-              <Condition code={reading(paris?.readings, "weather_code")} label size={30} />
+              <Temperature amount={displayNumber(reading(focus?.readings, "temperature_2m"), unit, preferences)}
+                unit={displayUnit(unit, preferences)} testId="overview-temperature" />
+              <Condition code={reading(focus?.readings, "weather_code")} label size={30} />
             </div>
           </div>
           <div className="hero-bottom">
-            <Source source={paris?.source ?? null} validAt={paris?.valid_at ?? null} testId="overview-source" />
-            <Link className="primary-button" href="/villes/paris">Fiche de Paris</Link>
+            <Source source={focus?.source ?? null} validAt={focus?.valid_at ?? null} timeZone={focus?.timezone} testId="overview-source" />
+            <Link className="primary-button" href={`/villes/${encodeURIComponent(focusId)}`}>{focusId === "paris" ? "Fiche de Paris" : `Fiche · ${focusName}`}</Link>
           </div>
         </section>
-        <FranceMap cities={cities} current={byCity} />
+        <FranceMap cities={cities} current={byCity} units={preferences} />
       </div>
 
       <section className="stat-grid" aria-label="Conditions des villes avec relevés à jour">
         {stats.map((stat) => (
           <article className={`panel stat-card stat-${stat.color}`} key={stat.label}>
             <div className="stat-heading"><h2>{stat.label}</h2><span><stat.icon size={19} aria-hidden /></span></div>
-            <strong className="stat-value">{formatValue(stat.amount, stat.unit)}</strong>
+            <strong className="stat-value">{formatMeasure(stat.amount, stat.unit, preferences)}</strong>
             <p>{stat.detail}</p>
           </article>
         ))}
@@ -124,12 +130,12 @@ export default async function Overview({
           </div>
           {latestDay && (
             <div className="trend-value">
-              <strong>{formatValue(latestDay.mean_temperature_c, "°C")}</strong>
+              <strong>{formatMeasure(latestDay.mean_temperature_c, "°C", preferences)}</strong>
               <span>{formatDay(latestDay.local_date)} · {latestDay.cities_available} villes couvertes</span>
             </div>
           )}
           {trendResult.kind === "ok"
-            ? <TemperatureChart points={historyPoints} label="Moyennes quotidiennes des villes suivies, en Celsius" />
+            ? <TemperatureChart points={historyPoints} label="Moyennes quotidiennes des villes suivies" units={preferences} />
             : <Notice error>Historique des températures indisponible.</Notice>}
           <div className="secondary-readings">
             <div><CloudRain size={20} aria-hidden /><div><strong>Précipitations</strong>
@@ -140,7 +146,7 @@ export default async function Overview({
             </div></div>
           </div>
         </section>
-        <CityList cities={cities} observations={observations} />
+        <CityList cities={cities} observations={observations} units={preferences} />
       </div>
 
       <section className="panel comparison-panel" id="comparaison" aria-labelledby="titre-comparaison">
@@ -162,7 +168,7 @@ export default async function Overview({
             {comparison.cities.map((city) => (
               <div key={city.location_id}>
                 <Link href={`/villes/${city.location_id}`}>{city.city}</Link>
-                <strong>{formatValue(city.current?.temperature_c, unit)}</strong>
+                <strong>{formatMeasure(city.current?.temperature_c, unit, preferences)}</strong>
                 <FreshnessBadge status={city.current?.status ?? "unavailable"} />
               </div>
             ))}

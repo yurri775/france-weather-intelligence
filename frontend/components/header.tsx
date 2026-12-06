@@ -1,32 +1,22 @@
 "use client";
 
-import { Activity, CloudRain, CloudSun, LayoutDashboard, MapPin, Map, Moon, Search, Sun, Wind } from "lucide-react";
+import { Activity, CloudRain, CloudSun, LayoutDashboard, MapPin, Map, Moon, Search, Settings, Sun, Workflow, Wind } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-const themeKey = "meteo-intelligence-theme";
+import { activeTheme, applyTheme, storedTheme } from "../lib/theme";
 
 export function Header() {
   const pathname = usePathname();
   const home = pathname === "/";
 
   useEffect(() => {
-    try {
-      document.documentElement.dataset.theme = localStorage.getItem(themeKey) === "light" ? "light" : "dark";
-    } catch {
-      document.documentElement.dataset.theme = "dark";
-    }
+    applyTheme(storedTheme());
   }, []);
 
   function toggleTheme() {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    try {
-      localStorage.setItem(themeKey, next);
-    } catch {
-      // The visible theme still changes when storage is disabled.
-    }
+    applyTheme(activeTheme() === "light" ? "dark" : "light");
   }
 
   return (
@@ -52,6 +42,9 @@ export function Header() {
           <Link href="/analyses" aria-current={pathname === "/analyses" ? "page" : undefined}>
             <Activity size={17} aria-hidden /> Analyses
           </Link>
+          <Link href="/operations" aria-current={pathname === "/operations" ? "page" : undefined}>
+            <Workflow size={17} aria-hidden /> Opérations
+          </Link>
           <Link href="/#villes" className={pathname.startsWith("/villes") ? "active" : ""}>
             <MapPin size={17} aria-hidden /> Villes
           </Link>
@@ -59,6 +52,10 @@ export function Header() {
         <div className="header-actions">
           <Link href="/#recherche" className="icon-button" aria-label="Rechercher une ville">
             <Search size={19} aria-hidden />
+          </Link>
+          <Link href="/parametres" className="icon-button" aria-label="Paramètres"
+            aria-current={pathname === "/parametres" ? "page" : undefined} title="Paramètres">
+            <Settings size={19} aria-hidden />
           </Link>
           <button type="button" className="icon-button theme-toggle" onClick={toggleTheme} aria-label="Basculer le thème">
             <Sun size={19} className="show-dark" aria-hidden />

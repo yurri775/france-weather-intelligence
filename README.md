@@ -1,10 +1,37 @@
 # France Weather Intelligence
 
-Local data engineering project for metropolitan France. The first delivery collects current model-based weather conditions for 20 cities across 13 regions.
+Local weather data platform for 20 cities across 13 metropolitan French regions. It connects Open-Meteo collectors, PostgreSQL, dbt, Airflow, FastAPI and a Next.js dashboard.
 
-## Run locally
+## First installation in WSL
 
-Requires Python 3.11 or later with SQLite support and system timezone data. Run from the repository root in WSL.
+Install Docker with Compose v2, OpenSSL, Python 3.11 or later and Node.js 20.9 or later. Run from the repository root. The initialization script creates the local database credentials.
+
+```sh
+bash scripts/init-env.sh
+docker compose up -d --wait postgres
+docker compose run --build --rm collector --history
+docker compose run --rm collector --forecast
+docker compose run --rm collector --air-quality
+docker compose run --rm collector
+docker compose run -T --rm dbt build
+bash scripts/start-airflow-weather.sh
+docker compose --profile live up -d --build --wait api
+python3 scripts/init-dashboard-airflow.py
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+Open the [dashboard](http://127.0.0.1:3000), the [FastAPI documentation](http://127.0.0.1:8001/docs) or [Airflow](http://127.0.0.1:8082). The API and Airflow listen on localhost. PostgreSQL uses a private Docker network. The first historical import loads 30 complete UTC days ending seven days before the current date. These initial collections use the Open-Meteo public API and require network access.
+
+For later starts, run the Airflow startup script, the API Compose command and the frontend dev command. The existing PostgreSQL volume keeps previously collected data.
+
+## Installation and recovery check
+
+Run `python3 scripts/check-installation.py` from WSL. It uses fresh Docker projects, volumes and automatically allocated localhost ports. It runs the installation with real Open-Meteo data, checks the services and verifies a PostgreSQL restart and a side-by-side restoration. The temporary projects and archive are removed after the check. See [PostgreSQL backup and restore](docs/postgresql.md#backup-and-restore).
+
+## Legacy SQLite collector
+
+The standalone collector requires Python 3.11 or later with SQLite and system timezone data. Run from the repository root in WSL.
 
 ```sh
 python3 -m venv --without-pip .venv
@@ -36,25 +63,9 @@ See [PostgreSQL setup, validation and backup](docs/postgresql.md).
 
 See [local Airflow setup and verification](docs/airflow.md) for the separate Airflow 3.4 stack.
 
-## Live weather API
+## API and dashboard verification
 
-```sh
-docker compose --profile live up -d --build --wait api
-bash scripts/start-airflow-weather.sh
-```
-
-Open [Swagger](http://127.0.0.1:8001/docs) or [Paris current weather](http://127.0.0.1:8001/v1/weather/current/paris). Airflow schedules current conditions every ten minutes. See [the API guide](docs/api.md).
-
-## Local dashboard
-
-With the weather API running, use Node.js 20.9 or later in WSL.
-
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run dev
-```
-
-Open [Météo Intelligence · France](http://127.0.0.1:3000). The [frontend guide](frontend/README.md) includes the production build and browser verification.
+See [the API guide](docs/api.md) for reading samples and analytics. The [frontend guide](frontend/README.md) includes the production build and browser verification.
 
 The [original specification](docs/cahier-des-charges.md) and [phase tracker](TASKS.md) describe the full project. Run the [dbt setup](docs/dbt.md) to enable regional temperature analytics.
 

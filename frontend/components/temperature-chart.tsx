@@ -6,6 +6,7 @@ import { init, use as registerCharts } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useRef } from "react";
 import { formatValue } from "../lib/display";
+import { displayNumber, displayUnit, type Units } from "../lib/preferences";
 
 registerCharts([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
@@ -91,13 +92,16 @@ export function MetricChart({
   );
 }
 
-export function TemperatureChart({ points, label }: { points: TemperaturePoint[]; label: string }) {
+export function TemperatureChart({ points, label, units }: { points: TemperaturePoint[]; label: string; units: Units }) {
+  const unit = displayUnit("°C", units);
   return (
     <MetricChart
-      points={points.map(({ label: pointLabel, temperature }) => ({ label: pointLabel, value: temperature }))}
-      label={label}
+      points={points.map(({ label: pointLabel, temperature }) => ({
+        label: pointLabel, value: displayNumber(temperature, "°C", units),
+      }))}
+      label={`${label}, en ${unit}`}
       metric="Température"
-      unit="°C"
+      unit={unit}
     />
   );
 }

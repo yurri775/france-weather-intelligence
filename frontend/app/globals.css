@@ -423,3 +423,41 @@ main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.settings-form { display: grid; gap: 1.4rem; max-width: 760px; padding: 1.35rem; }
+.settings-form fieldset { display: grid; gap: .85rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.settings-form legend { font: 760 1.1rem var(--heading); margin-bottom: .8rem; }
+.settings-form label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); align-items: center; gap: .6rem; }
+.settings-form select {
+  max-width: 100%; padding: .5rem .65rem; border: 1px solid var(--line); border-radius: 8px;
+  color: var(--text); background: var(--panel-soft);
+}
+.settings-form button { justify-self: start; }
+.icon-button[aria-current="page"] { color: var(--accent); border-color: var(--accent); }
+
+.ops-panel { margin-top: 1rem; }
+.ops-services, .ops-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .75rem; }
+.ops-services div, .ops-details > div { background: var(--panel-soft); padding: .8rem 1rem; border-radius: 10px; }
+.ops-services dt { margin-bottom: .25rem; }
+.ops-details { margin-top: 1rem; }
+.ops-details h3 { margin: 0 0 .4rem; font-size: 1rem; }
+.ops-details li + li { margin-top: .35rem; }
+.ops-status {
+  display: inline-flex; align-items: center; padding: .22rem .58rem; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel-soft); color: var(--muted); font-size: .82rem; white-space: nowrap;
+}
+.ops-status:is([data-state="healthy"], [data-state="ok"], [data-state="ready"], [data-state="success"], [data-state="fresh"]) {
+  color: var(--success); background: var(--success-bg);
+}
+.ops-status:is([data-state="degraded"], [data-state="partial"], [data-state="stale"], [data-state="quota_exceeded"]) {
+  color: var(--warn); background: var(--warn-bg);
+}
+.ops-status:is([data-state="failed"], [data-state="unhealthy"], [data-state="future"], [data-state="interrupted"]) {
+  color: var(--error);
+}
+.ops-counts { color: var(--muted); margin: .35rem 0 .65rem; }
+.ops-freshness { max-height: 30rem; overflow: auto; }
+.ops-freshness thead { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+@media (max-width: 500px) {
+  .settings-form label { grid-template-columns: 1fr; }
+}

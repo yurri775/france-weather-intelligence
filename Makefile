@@ -1,4 +1,4 @@
-.PHONY: test ingest quality
+.PHONY: test ingest quality coverage
 PYTHON ?= python3
 
 test:
@@ -6,6 +6,9 @@ test:
 
 quality:
 	bash scripts/check-quality.sh
+
+coverage:
+	bash scripts/check-quality.sh --coverage
 
 ingest:
 	$(PYTHON) -m ingestion.weather.current

@@ -278,3 +278,92 @@ test("analytics periods end at the latest archive day and preserve gaps", async 
     }
   }
 });
+
+test("preferences persist and apply to the overview, city, forecasts and map", async ({ page, request }) => {
+  const response = await request.get(`${apiUrl}/api/v1/weather/current/lyon`);
+  expect(response.ok()).toBe(true);
+  const city: Current = await response.json();
+  const temperature = reading(city.readings, "temperature_2m");
+  const wind = reading(city.readings, "wind_speed_10m");
+  expect(temperature).not.toBeNull();
+  expect(wind).not.toBeNull();
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Paramètres" }).click();
+  await page.getByRole("combobox", { name: "Thème", exact: true }).selectOption("light");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("combobox", { name: "Température", exact: true }).selectOption("fahrenheit");
+  await page.getByRole("combobox", { name: "Vitesse du vent", exact: true }).selectOption("mph");
+  await page.getByRole("combobox", { name: "Ville favorite", exact: true }).selectOption("lyon");
+  await page.getByRole("combobox", { name: "Actualisation des données", exact: true }).selectOption("manual");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("status")).toHaveText("Préférences enregistrées.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Thème", exact: true })).toHaveValue("light");
+  await expect(page.getByRole("combobox", { name: "Température", exact: true })).toHaveValue("fahrenheit");
+  await expect(page.getByRole("combobox", { name: "Vitesse du vent", exact: true })).toHaveValue("mph");
+  await expect(page.getByRole("combobox", { name: "Ville favorite", exact: true })).toHaveValue("lyon");
+  await expect(page.getByRole("combobox", { name: "Actualisation des données", exact: true })).toHaveValue("manual");
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Lyon", exact: true })).toBeVisible();
+  const formattedTemperature = `${formatNumber(temperature! * 9 / 5 + 32)}°F`;
+  await expect(page.getByTestId("overview-temperature")).toHaveText(formattedTemperature);
+  await page.getByRole("link", { name: "Fiche · Lyon" }).click();
+  await expect(page.getByTestId("city-temperature")).toHaveText(formattedTemperature);
+  const windRow = page.getByRole("region", { name: "Détail du relevé" }).getByText("Vent", { exact: true }).locator("..");
+  await expect(windRow).toContainText(`${formatNumber(wind! / 1.609344)} mph`);
+
+  await page.goto("/previsions");
+  await expect(page.getByRole("combobox", { name: "Ville", exact: true })).toHaveValue("lyon");
+  await expect(page.getByRole("region", { name: "Prévisions quotidiennes" }).locator(".forecast-wind").first()).toContainText("mph");
+  await page.goto("/air");
+  await expect(page.getByRole("combobox", { name: "Ville détaillée", exact: true })).toHaveValue("lyon");
+  await page.goto("/carte");
+  await expect(page.getByRole("region", { name: "Carte des relevés" }).locator(".map-pin").filter({ hasText: "Lyon" }).first())
+    .toHaveAttribute("aria-label", /Lyon.*°F/);
+});
+
+test("operations displays recorded pipeline metrics and freshness", async ({ page, request }) => {
+  const [pipelineResponse, freshnessResponse] = await Promise.all([
+    request.get(`${apiUrl}/api/v1/pipeline/status`),
+    request.get(`${apiUrl}/api/v1/data/freshness?limit=100`),
+  ]);
+  expect(pipelineResponse.ok()).toBe(true);
+  expect(freshnessResponse.ok()).toBe(true);
+  const { pipelines } = await pipelineResponse.json();
+  const { total, counts, items } = await freshnessResponse.json();
+  await page.goto("/operations");
+  await expect(page.getByRole("heading", { name: "Opérations", exact: true })).toBeVisible();
+  const collections = page.getByRole("region", { name: "Dernières collectes" });
+  await expect(collections.locator("tbody tr")).toHaveCount(pipelines.length);
+  for (const run of pipelines) {
+    const row = collections.getByRole("row").filter({ has: page.getByRole("rowheader", { name: run.pipeline_name, exact: true }) });
+    const data = row.getByRole("cell");
+    await expect(data.nth(1).locator("time")).toHaveAttribute("datetime", run.started_at);
+    if (run.status !== "running" && run.duration_seconds !== null) {
+      await expect(data.nth(2)).toHaveText(`${formatNumber(run.duration_seconds)} s`);
+    }
+    await expect(data.nth(3)).toHaveText(formatNumber(run.records_received));
+    await expect(data.nth(4)).toHaveText(formatNumber(run.records_inserted));
+    await expect(data.nth(7)).toHaveText(formatNumber(run.error_count));
+  }
+  const freshness = page.getByRole("region", { name: "Fraîcheur par ville et par source" });
+  await expect(freshness.locator("tbody tr")).toHaveCount(total);
+  await expect(freshness.locator(".ops-counts")).toContainText(`${counts.fresh} à jour`);
+  const sample = items.find((item: { data_at: string | null }) => item.data_at);
+  expect(sample).toBeTruthy();
+  await expect(freshness.getByRole("row").filter({
+    has: page.locator(`time[datetime="${sample.data_at}"]`),
+  }).first()).toBeAttached();
+
+  const airflow = page.getByRole("region", { name: "DAG Airflow" });
+  await expect(airflow.getByRole("link", { name: "Ouvrir Airflow" })).toBeVisible();
+  if (process.env.AIRFLOW_READ_USER && process.env.AIRFLOW_READ_PASSWORD) {
+    await expect(airflow.locator("tbody tr")).toHaveCount(6);
+    await expect(airflow.getByText("Dernière validation dbt")).toBeVisible();
+    await expect(airflow.getByRole("link", { name: "Détail de l’exécution dans Airflow" })).toBeVisible();
+  }
+});

@@ -9,7 +9,7 @@ docker compose run --build --rm collector
 docker compose run --rm collector --city paris
 ```
 
-The initialization script creates an ignored `.env` with three independent passwords. PostgreSQL 16 runs on the internal Compose network with a named volume. The collector uses Python 3.13 and psycopg 3.3.9. Its second network provides HTTPS access to Open-Meteo. The old SQLite command remains available for local troubleshooting and its existing samples stay in their original database. PostgreSQL starts collecting new samples on the first run.
+The initialization script creates an ignored `.env` with separate admin, writer, reader and dbt passwords. PostgreSQL 16 runs on the internal Compose network with a named volume. The collector uses Python 3.13 and psycopg 3.3.9. Its second network provides HTTPS access to Open-Meteo. The old SQLite command remains available for local troubleshooting and its existing samples stay in their original database. PostgreSQL starts collecting new samples on the first run.
 
 The initial SQL migration runs when the PostgreSQL volume is empty. The admin owns the schema, the writer can synchronize locations and insert samples, and the reader can query both tables. Date columns use `timestamptz`. The current sample key includes location, validity time and source.
 
@@ -41,23 +41,24 @@ docker compose run --rm dbt run --select mart_pipeline_health
 
 ## Backup and restore
 
-Run `mkdir -p data` before making a backup. This dump includes the raw schema and rows. Cluster roles and passwords are provisioned separately by the initialization migration.
+The archive includes the raw observations, ingestion journal, analytics views, ownership and database grants. Restore it on a PostgreSQL instance initialized with the same role names. PostgreSQL passwords are configured by the destination environment.
 
 ```sh
-docker compose exec -T postgres pg_dump -U weather_admin -Fc --no-owner --no-acl weather > data/weather.dump
+mkdir -p data
+(umask 077; set -o noclobber; docker compose exec -T postgres pg_dump -U weather_admin -Fc weather > data/weather.dump)
 ```
 
 For a restore check, use a fresh database inside the same PostgreSQL service and restore the dump there. Keep the existing warehouse available while checking the restored counts.
 
 ```sh
-docker compose exec postgres createdb -U weather_admin weather_restore
+docker compose exec -T postgres createdb -U weather_admin weather_restore
 docker compose exec -T postgres pg_restore -U weather_admin -d weather_restore \
-  --exit-on-error --no-owner --no-acl < data/weather.dump
-docker compose exec postgres psql -U weather_admin -d weather_restore -c \
-  'SELECT count(*) FROM raw.weather_current;'
+  --single-transaction --exit-on-error < data/weather.dump
+docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U weather_admin -d weather_restore -c \
+  'SET ROLE weather_reader; SELECT count(*) FROM raw.weather_current; SELECT count(*) FROM analytics.mart_pipeline_health;'
 ```
 
-After a full collection, run `bash scripts/check-warehouse.sh` to check coverage and role privileges and to test a dump and restore in a temporary database.
+After a full collection, run `bash scripts/check-warehouse.sh` for a restore in a temporary database. The isolated installation check in the [README](../README.md) also compares restored observation rows, the ingestion journal and analytics access. Use a copy with collection stopped for an exact comparison with the source database.
 
 ## Seven-day forecasts
 

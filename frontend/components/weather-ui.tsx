@@ -23,8 +23,8 @@ export function Condition({ code, size = 22, label = false }: { code: number | n
   return <span className="condition"><Icon size={size} aria-hidden />{label && <span>{title}</span>}</span>;
 }
 
-export function FreshnessBadge({ status }: { status: Freshness }) {
-  return <span className={`freshness freshness-${status}`}>{freshnessLabels[status]}</span>;
+export function FreshnessBadge({ status, announce = false }: { status: Freshness; announce?: boolean }) {
+  return <span className={`freshness freshness-${status}`} role={announce ? "status" : undefined}>{freshnessLabels[status]}</span>;
 }
 
 export function Temperature({

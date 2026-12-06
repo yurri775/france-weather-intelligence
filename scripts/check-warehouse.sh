@@ -28,11 +28,12 @@ SQL
 restore_db="weather_restore_$(date +%s)_$$"
 docker compose exec -T postgres createdb -U weather_admin "$restore_db"
 trap 'docker compose exec -T postgres dropdb -U weather_admin "$restore_db"' EXIT
-docker compose exec -T postgres pg_dump -U weather_admin -Fc --no-owner --no-acl weather |
+docker compose exec -T postgres pg_dump -U weather_admin -Fc weather |
     docker compose exec -T postgres pg_restore -U weather_admin -d "$restore_db" \
-        --exit-on-error --no-owner --no-acl
+        --single-transaction --exit-on-error
 query='SELECT count(*) FROM raw.weather_current'
 original=$(psql_admin -d weather -c "$query")
 restored=$(psql_admin -d "$restore_db" -c "$query")
 [[ "$original" == "$restored" ]]
+[[ $(psql_admin -d "$restore_db" -c "SELECT has_table_privilege('weather_reader', 'raw.weather_current', 'SELECT')") == t ]]
 printf 'Warehouse and restore verified: %s samples.\n' "$restored"

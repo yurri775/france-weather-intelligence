@@ -1,12 +1,14 @@
 import { reading } from "../lib/display";
+import type { Units } from "../lib/preferences";
 import type { AirSummary, City, Current } from "../lib/weather";
 import { InteractiveFranceMap, type MapMarker } from "./interactive-france-map";
 
-export function FranceMap({ cities, current, air, live = false }: {
+export function FranceMap({ cities, current, air, units, live = false }: {
   cities: City[];
   current: Map<string, Current>;
   air?: Map<string, AirSummary>;
   live?: boolean;
+  units: Units;
 }) {
   const markers: MapMarker[] = cities.map((city) => {
     const observation = current.get(city.location_id);
@@ -34,7 +36,7 @@ export function FranceMap({ cities, current, air, live = false }: {
         </div>
         <span className="map-count">{cities.length} villes</span>
       </div>
-      <InteractiveFranceMap markers={markers} live={live} />
+      <InteractiveFranceMap markers={markers} live={live} units={units} />
       <p className="map-temperature-note">Satellite NASA du jour précédent · nuages infrarouges EUMETSAT · températures estimées Open-Meteo.</p>
     </section>
   );

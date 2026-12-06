@@ -1,12 +1,13 @@
 # Weather transformation models
 
-Run `bash scripts/init-env.sh` to generate the local transformation credential. On an existing warehouse, bring PostgreSQL up to date and apply migrations 006, 008 and 009 before building. Fresh volumes apply them during initialization.
+Run `bash scripts/init-env.sh` to generate the local transformation credential. On an existing warehouse, bring PostgreSQL up to date and apply migrations 006, 008, 009 and 011 before building. Fresh volumes apply them during initialization.
 
 ```sh
 docker compose up -d --wait postgres
 docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U weather_admin -d weather -f /docker-entrypoint-initdb.d/006_dbt.sql
 docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U weather_admin -d weather \
-  -f /docker-entrypoint-initdb.d/008_dbt_sources.sql -f /docker-entrypoint-initdb.d/009_dbt_operations.sql
+  -f /docker-entrypoint-initdb.d/008_dbt_sources.sql -f /docker-entrypoint-initdb.d/009_dbt_operations.sql \
+  -f /docker-entrypoint-initdb.d/011_ingestion_run_activity.sql
 docker compose run -T --rm --no-deps dbt build
 ```
 

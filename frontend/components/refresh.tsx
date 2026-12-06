@@ -4,16 +4,17 @@ import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
 
-export function Refresh() {
+export function Refresh({ automatic = true }: { automatic?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
+    if (!automatic) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") router.refresh();
     }, 5 * 60 * 1000);
     return () => window.clearInterval(timer);
-  }, [router]);
+  }, [automatic, router]);
 
   return (
     <button

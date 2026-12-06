@@ -28,6 +28,19 @@ npm --prefix frontend run test:dashboard
 
 Current weather cards show the API's data freshness and validity timestamp. Overview averages and rankings use the cities with recent observations. The daily trend comes from historical ERA5 data and identifies the number of cities covered. The air-quality index uses the available CAMS Europe estimates.
 
+## Opérations et paramètres
+
+La page `/operations` affiche les compteurs d’ingestion et la fraîcheur provenant de FastAPI. Elle consulte aussi l’état des services Airflow. Pour voir les dernières exécutions, les échecs et le résultat de la validation dbt, démarre la pile Airflow et configure son compte en lecture depuis WSL.
+
+```sh
+bash scripts/start-airflow-weather.sh
+python3 scripts/init-dashboard-airflow.py
+```
+
+Le script configure uniquement le serveur Next.js dans `frontend/.env.local`. Le compte `weather-dashboard` a le rôle Airflow `viewer` et un mot de passe généré par Airflow. Redémarre Next.js si le serveur tournait déjà. Un environnement avec une autre instance Airflow peut fournir `AIRFLOW_API_URL`, `AIRFLOW_UI_URL`, `AIRFLOW_READ_USER` et `AIRFLOW_READ_PASSWORD`. [Authentification de l’API Airflow](https://airflow.apache.org/docs/apache-airflow/3.4.0/core-concepts/auth-manager/simple/token.html)
+
+La page `/parametres` conserve le thème sur le navigateur. Les unités, la ville favorite et le mode d’actualisation sont conservés dans un cookie de préférences. La ville favorite ouvre ses conditions à l’accueil et est sélectionnée par défaut dans les prévisions et la qualité de l’air.
+
 ## Visual assets
 
 The local outline `lib/france.json` contains the metropolitan rings extracted from Natural Earth 1:50m Admin 0 Countries v5.1.2. The coordinates retain their original order and are rounded to four decimal places. [Source data](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson) · [Public-domain terms](https://www.naturalearthdata.com/about/terms-of-use/)

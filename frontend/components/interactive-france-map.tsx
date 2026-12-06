@@ -5,6 +5,7 @@ import type { Map as MapLibreMap, Marker as MapLibreMarker, StyleSpecification }
 import { useEffect, useId, useRef, useState } from "react";
 import outline from "../lib/france.json";
 import { airCategories, formatValue } from "../lib/display";
+import { displayNumber, formatMeasure, type Units } from "../lib/preferences";
 import type { Freshness } from "../lib/weather";
 
 export interface MapMarker {
@@ -83,7 +84,7 @@ function addCloudLayer(map: MapLibreMap, visible: boolean) {
   }
 }
 
-function markerLabel(marker: MapMarker, metric: Metric) {
+function markerLabel(marker: MapMarker, metric: Metric, units: Units) {
   const status = metric === "air" ? marker.airStatus : marker.status;
   const freshness = status === "stale" ? " · relevé ancien" : status === "unavailable" ? " · relevé indisponible" : "";
   if (metric === "air") {
@@ -91,7 +92,7 @@ function markerLabel(marker: MapMarker, metric: Metric) {
     const detail = category ? ` · ${category}` : "";
     return `${marker.city} · ${formatValue(marker.aqi, "EAQI")}${detail}${freshness}`;
   }
-  return `${marker.city} · air ${formatValue(marker.temperature, "°C")} · ressenti ${formatValue(marker.apparentTemperature, "°C")}${freshness}`;
+  return `${marker.city} · air ${formatMeasure(marker.temperature, "°C", units)} · ressenti ${formatMeasure(marker.apparentTemperature, "°C", units)}${freshness}`;
 }
 
 function markerClass(marker: MapMarker, metric: Metric) {
@@ -108,7 +109,7 @@ function project(longitude: number, latitude: number) {
   return { left: `${(longitude + 5.85) / 16.25 * 100}%`, top: `${(51.6 - latitude) / 10.65 * 100}%` };
 }
 
-function LocalMap({ markers, metric }: { markers: MapMarker[]; metric: Metric }) {
+function LocalMap({ markers, metric, units }: { markers: MapMarker[]; metric: Metric; units: Units }) {
   return (
     <div className="map-stage local-map-stage" aria-label="Carte locale des villes suivies">
       <div className="local-map-projection">
@@ -120,7 +121,7 @@ function LocalMap({ markers, metric }: { markers: MapMarker[]; metric: Metric })
           return <div key={index} className="local-map-outline" style={{ clipPath: `polygon(${points})` }} aria-hidden />;
         })}
         {markers.map((marker) => {
-          const label = markerLabel(marker, metric);
+          const label = markerLabel(marker, metric, units);
           return (
             <Link key={marker.id} href={`/villes/${encodeURIComponent(marker.id)}`}
               className={`map-pin ${markerClass(marker, metric)}`}
@@ -136,8 +137,8 @@ function LocalMap({ markers, metric }: { markers: MapMarker[]; metric: Metric })
   );
 }
 
-function applyMarker(element: HTMLElement, marker: MapMarker, view: MapView) {
-  const label = markerLabel(marker, view.metric);
+function applyMarker(element: HTMLElement, marker: MapMarker, view: MapView, units: Units) {
+  const label = markerLabel(marker, view.metric, units);
   const markerStyles = ["pin-cold", "pin-mid", "pin-warm", "pin-missing", "pin-air-low", "pin-air-mid", "pin-air-high"];
   element.hidden = Boolean(view.region && marker.region !== view.region);
   element.classList.remove(...markerStyles);
@@ -184,7 +185,8 @@ function separateMarkers(
 export function InteractiveFranceMap({
   markers,
   live,
-}: { markers: MapMarker[]; live: boolean }) {
+  units,
+}: { markers: MapMarker[]; live: boolean; units: Units }) {
   const initialBase = live ? "relief" : "street";
   const initialClouds = live;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -248,7 +250,7 @@ export function InteractiveFranceMap({
           tooltip.className = "pin-tooltip";
           tooltip.setAttribute("aria-hidden", "true");
           element.append(dot, tooltip);
-          applyMarker(element, marker, viewRef.current);
+          applyMarker(element, marker, viewRef.current, units);
           const pin = new Marker({ element, anchor: "center" })
             .setLngLat([marker.longitude, marker.latitude])
             .addTo(map);
@@ -275,7 +277,7 @@ export function InteractiveFranceMap({
       map?.remove();
       mapRef.current = null;
     };
-  }, [markers, local]);
+  }, [markers, local, units]);
 
   function updateView(next: MapView) {
     const regionChanged = next.region !== viewRef.current.region;
@@ -283,7 +285,7 @@ export function InteractiveFranceMap({
     setView(next);
     for (const marker of markers) {
       const pin = pinsRef.current.get(marker.id);
-      if (pin) applyMarker(pin.getElement(), marker, next);
+      if (pin) applyMarker(pin.getElement(), marker, next, units);
     }
     const map = mapRef.current;
     if (map && regionChanged) {
@@ -341,7 +343,7 @@ export function InteractiveFranceMap({
         </button>
       </div>}
       <div className="map-frame">
-        {local ? <LocalMap markers={visible} metric={view.metric} /> : <>
+        {local ? <LocalMap markers={visible} metric={view.metric} units={units} /> : <>
           <div className="map-layer-switch" role="group" aria-label="Fond de carte">
             <button type="button" aria-pressed={base === "street"} onClick={() => chooseBase("street")}>Plan</button>
             <button type="button" aria-pressed={base === "relief"} onClick={() => chooseBase("relief")}>Relief</button>
@@ -360,9 +362,9 @@ export function InteractiveFranceMap({
           <span><i className="pin-air-mid" /> 40 à 60 EAQI</span>
           <span><i className="pin-air-high" /> &gt; 60 EAQI</span>
         </> : <>
-          <span><i className="pin-cold" /> ≤ 5 °C</span>
-          <span><i className="pin-mid" /> 5 à 12 °C</span>
-          <span><i className="pin-warm" /> &gt; 12 °C</span>
+          <span><i className="pin-cold" /> ≤ {formatMeasure(5, "°C", units)}</span>
+          <span><i className="pin-mid" /> {displayNumber(5, "°C", units)} à {formatMeasure(12, "°C", units)}</span>
+          <span><i className="pin-warm" /> &gt; {formatMeasure(12, "°C", units)}</span>
         </>}
         <span><i className="pin-missing" /> Ancien ou manquant</span>
       </div>

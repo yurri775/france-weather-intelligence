@@ -4,6 +4,8 @@ import { MetricChart } from "../../components/temperature-chart";
 import { Condition, FreshnessBadge, Notice } from "../../components/weather-ui";
 import { formatDay, formatTimestamp, formatValue, reading } from "../../lib/display";
 import { loadCities, loadForecast, value } from "../../lib/weather";
+import { displayNumber, displayUnit, formatMeasure } from "../../lib/preferences";
+import { readPreferences } from "../../lib/user-settings";
 
 const periods = [
   { hours: 24, label: "24 heures" },
@@ -14,10 +16,10 @@ const periods = [
 export default async function ForecastPage({
   searchParams,
 }: { searchParams: Promise<{ ville?: string; heures?: string }> }) {
-  const filters = await searchParams;
-  const citiesResult = await loadCities();
+  const [filters, citiesResult, preferences] = await Promise.all([searchParams, loadCities(), readPreferences()]);
   const cities = value(citiesResult)?.items ?? [];
   const selectedCity = cities.find((city) => city.location_id === filters.ville)
+    ?? cities.find((city) => city.location_id === preferences.favorite)
     ?? cities.find((city) => city.location_id === "paris")
     ?? cities[0];
   const period = periods.find((item) => String(item.hours) === filters.heures) ?? periods[0];
@@ -38,7 +40,8 @@ export default async function ForecastPage({
     timeZone: selectedCity?.timezone ?? "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
   }).format(now);
   const daily = forecast?.daily.filter((day) => day.local_date >= localToday).slice(0, 7) ?? [];
-  const unit = forecast?.hourly_units.temperature_2m ?? "°C";
+  const sourceUnit = forecast?.hourly_units.temperature_2m ?? "°C";
+  const unit = displayUnit(sourceUnit, preferences);
 
   return (
     <>
@@ -85,7 +88,7 @@ export default async function ForecastPage({
               unit={unit}
               points={hours.map((point) => ({
                 label: formatTimestamp(point.valid_at, selectedCity.timezone),
-                value: reading(point.readings, "temperature_2m"),
+                value: displayNumber(reading(point.readings, "temperature_2m"), sourceUnit, preferences),
               }))}
             />
             {hours.length < period.hours && <Notice>{hours.length} échéances disponibles sur {period.hours}.</Notice>}
@@ -101,19 +104,19 @@ export default async function ForecastPage({
                     <time dateTime={day.local_date}>{formatDay(day.local_date, true)}</time>
                     <Condition code={reading(day.readings, "weather_code")} size={25} />
                     <div>
-                      <span>{formatValue(reading(day.readings, "temperature_2m_min"), forecast.daily_units.temperature_2m_min ?? "°C")}</span>
-                      <strong>{formatValue(reading(day.readings, "temperature_2m_max"), forecast.daily_units.temperature_2m_max ?? "°C")}</strong>
+                      <span>{formatMeasure(reading(day.readings, "temperature_2m_min"), forecast.daily_units.temperature_2m_min ?? "°C", preferences)}</span>
+                      <strong>{formatMeasure(reading(day.readings, "temperature_2m_max"), forecast.daily_units.temperature_2m_max ?? "°C", preferences)}</strong>
                     </div>
                     <span className="rain-chance"><CloudRain size={14} aria-hidden />
                       {formatValue(reading(day.readings, "precipitation_probability_max"),
                         forecast.daily_units.precipitation_probability_max ?? "%")}
                     </span>
                     <span className="forecast-wind"><Wind size={14} aria-hidden />
-                      {formatValue(reading(day.readings, "wind_speed_10m_max"), forecast.daily_units.wind_speed_10m_max ?? "km/h")}
+                      {formatMeasure(reading(day.readings, "wind_speed_10m_max"), forecast.daily_units.wind_speed_10m_max ?? "km/h", preferences)}
                     </span>
                     <span className="forecast-wind">
-                      Rafales {formatValue(reading(day.readings, "wind_gusts_10m_max"),
-                        forecast.daily_units.wind_gusts_10m_max ?? "km/h")}
+                      Rafales {formatMeasure(reading(day.readings, "wind_gusts_10m_max"),
+                        forecast.daily_units.wind_gusts_10m_max ?? "km/h", preferences)}
                     </span>
                   </li>
                 ))}

@@ -17,10 +17,10 @@ Le [cahier des charges intégral](docs/cahier-des-charges.md) conserve les tâch
 | 11. Ollama | Avancée | Assistant local facultatif, outils de lecture, provenance, timeouts, vérification factuelle et mode dégradé. |
 | 12. MCP | Avancée | SDK officiel, neuf outils de lecture, validation des paramètres et test depuis un client. |
 | 13. Machine learning | Optionnelle | Après le MVP, choisir un cas appuyé par les données, comparer à une baseline avec séparation temporelle et documenter les limites. |
-| 14. Docker | Partielle | PostgreSQL, collecteur, dbt, FastAPI et Airflow isolés. Intégrer Next.js, vérifier les ressources et rejouer le démarrage du MVP sur un volume neuf. |
+| 14. Docker | Partielle | S6.1 a vérifié le démarrage depuis des volumes neufs, le redémarrage et la restauration dans deux projets isolés. Next.js est vérifié depuis WSL. Les mesures de ressources restent à effectuer. |
 | 15. Observabilité | Avancée | Métriques, tableaux Grafana, alertes et diagnostic via profils optionnels. |
 | 16. Sécurité | Partielle | Secrets locaux, rôles distincts et ports liés à localhost. Restent audits de dépendances, scan d’images et de secrets, rotation et validation des protections HTTP. |
-| 17. QA | Partielle | Tests Python, contrôles dbt, smoke tests API et restauration. Mesurer la couverture et vérifier le parcours complet avec panne externe jusqu’à l’interface. |
+| 17. QA | Partielle | Tests Python et dbt, API et démarrage du tableau de bord sur une installation neuve. S6.1 a vérifié les données, les droits et la lecture API après restauration. Mesurer la couverture et vérifier la panne externe jusqu’à l’interface. |
 | 18. CI/CD | À développer | GitHub Actions pour Python, PostgreSQL, Airflow, dbt, frontend, Docker et sécurité. Ajouter le suivi des dépendances. |
 | 19. Performance | À mesurer | p95 API, plans SQL, chargement frontend, CPU/RAM et conditions de mesure reproductibles. |
 | 20. Documentation | Partielle | README, architecture, ADR, opérations PostgreSQL, API et dbt. Compléter les guides, captures réelles, démonstration et licence du code. |
@@ -32,6 +32,6 @@ Le [cahier des charges intégral](docs/cahier-des-charges.md) conserve les tâch
 1. Finaliser les journaux d’exécution en base et intégrer Airflow avec un premier cycle collecte → transformation → validation, puis vérifier deux cycles et étendre aux six DAG.
 2. Compléter les marts et aligner le contrat FastAPI sur les vues analytiques.
 3. Brancher Next.js et la carte sur les routes validées, puis tester le parcours de bout en bout.
-4. Valider installation propre, sécurité, CI et documentation de démonstration avant les modules avancés.
+4. Poursuivre la validation du MVP après l’installation propre de S6.1 avec les tests de bout en bout, la sécurité, la CI et la documentation de démonstration.
 
 Pour exécuter ce plan, suivre les [sprints ordonnés et critères d’acceptation](docs/sprints.md). La tâche ouverte et son état sont calculés par `python3 scripts/sprint.py status` à partir du [journal de revue](docs/revues-sprints.json).

@@ -4,6 +4,7 @@ import { MetricChart } from "../../components/temperature-chart";
 import { FreshnessBadge, Notice, Source } from "../../components/weather-ui";
 import { airCategories, average, formatTimestamp, formatValue, reading } from "../../lib/display";
 import { loadAirDetails, loadAirQuality, loadCities, value } from "../../lib/weather";
+import { readPreferences } from "../../lib/user-settings";
 
 const pollutants = [
   ["pm2_5", "PM2,5"],
@@ -19,11 +20,13 @@ const statusOrder = { fresh: 0, stale: 1, unavailable: 2 };
 export default async function AirQualityPage({
   searchParams,
 }: { searchParams: Promise<{ ville?: string }> }) {
-  const filters = await searchParams;
-  const [citiesResult, airResult] = await Promise.all([loadCities(), loadAirQuality()]);
+  const [filters, citiesResult, airResult, preferences] = await Promise.all([
+    searchParams, loadCities(), loadAirQuality(), readPreferences(),
+  ]);
   const cities = value(citiesResult)?.items ?? [];
   const air = value(airResult);
   const selectedCity = cities.find((city) => city.location_id === filters.ville)
+    ?? cities.find((city) => city.location_id === preferences.favorite)
     ?? cities.find((city) => city.location_id === "paris")
     ?? cities[0];
   const invalidCity = Boolean(filters.ville && !cities.some((city) => city.location_id === filters.ville));

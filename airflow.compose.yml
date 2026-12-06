@@ -1,7 +1,7 @@
 name: france-weather-airflow
 
 x-airflow-common: &airflow-common
-  image: france-weather-airflow:3.4.0-dbt1.9-python3.13
+  image: ${WEATHER_AIRFLOW_IMAGE:-france-weather-airflow:3.4.0-dbt1.9-python3.13}
   build: ./airflow
   user: "50000:0"
   cap_drop: [ALL]
@@ -12,7 +12,8 @@ x-airflow-common: &airflow-common
     AIRFLOW__CORE__LOAD_EXAMPLES: "false"
     AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?Run bash scripts/init-airflow-env.sh}
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
-    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"
+    # Airflow reads username:role and generates a random password for each user.
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin,weather-dashboard:viewer"
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/logs/local-passwords.json
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD:?Run bash scripts/init-airflow-env.sh}@metadata:5432/airflow
     AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?Run bash scripts/init-airflow-env.sh}
