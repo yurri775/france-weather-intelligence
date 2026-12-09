@@ -67,7 +67,7 @@ export default async function OperationsPage() {
           <Status state={pipelines?.status} />
         </div>
         {pipelines?.pipelines.length ? (
-          <div className="table-scroll">
+          <div className="table-scroll" role="region" aria-label="Compteurs d’ingestion" tabIndex={0}>
             <table className="data-table">
               <thead><tr><th scope="col">Collecteur</th><th scope="col">État</th><th scope="col">Début</th>
                 <th scope="col">Durée</th><th scope="col">Reçues</th><th scope="col">Insérées</th><th scope="col">Révisées</th>
@@ -96,7 +96,7 @@ export default async function OperationsPage() {
         {airflow.access === "unconfigured" && <Notice>Le compte de lecture Airflow est à configurer pour voir les exécutions.</Notice>}
         {airflow.access === "unavailable" && <Notice error>Les exécutions Airflow sont indisponibles.</Notice>}
         {airflow.dags.length > 0 && (
-          <div className="table-scroll">
+          <div className="table-scroll" role="region" aria-label="Exécutions des DAG" tabIndex={0}>
             <table className="data-table">
               <thead><tr><th scope="col">DAG</th><th scope="col">Planification</th><th scope="col">Dernière exécution</th>
                 <th scope="col">Début</th><th scope="col">Fin</th></tr></thead>

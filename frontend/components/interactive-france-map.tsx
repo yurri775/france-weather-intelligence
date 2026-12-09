@@ -111,7 +111,7 @@ function project(longitude: number, latitude: number) {
 
 function LocalMap({ markers, metric, units }: { markers: MapMarker[]; metric: Metric; units: Units }) {
   return (
-    <div className="map-stage local-map-stage" aria-label="Carte locale des villes suivies">
+    <div className="map-stage local-map-stage" role="region" aria-label="Carte locale des villes suivies">
       <div className="local-map-projection">
         {outline.map((ring, index) => {
           const points = ring.map(([longitude, latitude]) => {
@@ -350,7 +350,7 @@ export function InteractiveFranceMap({
             <button type="button" aria-label="Satellite, image NASA du jour précédent" aria-pressed={base === "satellite"} onClick={chooseSatellite}>Satellite</button>
             <button type="button" aria-label="Nuages infrarouges EUMETSAT" aria-pressed={cloudsVisible} onClick={toggleClouds}>Nuages</button>
           </div>
-          <div ref={containerRef} className="map-stage" aria-label="Carte interactive des villes suivies" />
+          <div ref={containerRef} className="map-stage" role="region" aria-label="Carte interactive des villes suivies" />
           {mapError && <p className="map-error" role="status">Une couche cartographique est indisponible.
             {!live && <button className="text-button" type="button" onClick={toggleLocal}>Afficher la carte locale</button>}
           </p>}

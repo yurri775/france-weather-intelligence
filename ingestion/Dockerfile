@@ -1,4 +1,4 @@
-FROM python:3.13.18-slim-bookworm
+FROM python:3.13.18-slim-trixie
 WORKDIR /app
 RUN pip install --no-cache-dir 'psycopg==3.3.9' 'psycopg-binary==3.3.9'
 COPY ingestion/config/ ingestion/config/

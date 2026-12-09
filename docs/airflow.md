@@ -8,7 +8,7 @@ From WSL, start the Airflow stack and activate current-weather collection.
 bash scripts/start-airflow-weather.sh
 ```
 
-The startup script waits for the weather database, stops the legacy periodic collector, starts Airflow and unpauses the six weather DAGs. Only the scheduler receives warehouse writer and dbt credentials. It mounts the ingestion and dbt projects read-only. The scheduler runs dbt Core and dbt-postgres 1.9.0 from a dedicated Python environment in the Airflow image. Each DAG allows one active run and skips missed Airflow intervals.
+The startup script waits for the weather database, stops the legacy periodic collector, starts Airflow and unpauses the six weather DAGs. Only the scheduler receives warehouse writer and dbt credentials. It mounts the ingestion and dbt projects read-only. The scheduler runs dbt Core 1.9.11 and dbt-postgres 1.9.1 from a dedicated Python environment in the Airflow image. Each DAG allows one active run and skips missed Airflow intervals.
 
 | DAG | Default schedule (UTC) | Schedule override |
 | --- | --- | --- |

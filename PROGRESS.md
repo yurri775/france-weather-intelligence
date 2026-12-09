@@ -217,3 +217,18 @@ Après ces contrôles, l’API locale a renvoyé HTTP 200 pour `/health` et `/re
 - Les empreintes des neuf tables brutes sont identiques avant et après le redémarrage de PostgreSQL, puis après la restauration. L’archive PostgreSQL conserve les propriétaires et les droits. Le contrôle `ready` fonctionne avec le rôle API lecteur sur la base restaurée.
 - Le collecteur SQLite historique a enregistré Paris en parallèle. L’API actuelle, le tableau de bord et le Redis de l’ancien projet sont restés joignables. L’ancien Superset, sur le port 8088, était en boucle de redémarrage dès le premier contrôle. Son conteneur a conservé son identifiant.
 - Revue indépendante `revue_s61` acceptée. Deuxième installation propre et restauration complète reproduites (archive de 460 835 octets), avec test SQL des droits et vérification de l’API. npm ci et build réussis, Accueil, Opérations et Paramètres à HTTP 200. Suppression des conteneurs, volumes et réseaux des deux installations de test confirmée.
+
+## S6.2 · Parcours de bout en bout et accessibilité · 2026-12-09
+
+- Playwright exécute la suite sur Chromium desktop et Pixel 7. Les huit pages sont contrôlées dans les thèmes clair et sombre avec axe. Le lien d’évitement, les marqueurs de carte et le défilement au clavier des tableaux sont vérifiés.
+- Le scan a conduit à corriger le contraste des commandes actives et des boutons, le nom accessible du lien d’accueil et la navigation des zones de carte et de tableaux. Le changement de fraîcheur du relevé principal est annoncé dans une région de statut.
+- `make coverage` a exécuté 32 tests et mesuré 55 % sur le code de collecte, avec mesure des branches. `python3 scripts/check-weather-outage.py` a mesuré 84 % de couverture FastAPI sur le scénario. Après un relevé valide de 7,8 °C et un vieillissement simulé d’une heure, trois délais d’attente provoquent un échec de collecte sans écriture. Le même relevé reste visible avec le badge « Relevé ancien » dans les deux interfaces et sur les deux profils.
+- Revue `revue_s62` acceptée. Build et Playwright indépendants vérifiés, 36 tests sur 36 et quatre parcours du scénario de panne. Les ressources d’essai ont été supprimées et l’API habituelle a répondu HTTP 200.
+
+## S6.3 · Revue de sécurité · 2026-12-09
+
+- L'API et le tableau de bord envoient les en-têtes de sécurité. L’API refuse les origines tierces via CORS et limite la taille et la cadence des requêtes. Le projet renforce les droits des conteneurs API, collecteur et dbt.
+- PostgreSQL passe de 16.13 à 16.16. L'API et le collecteur utilisent Debian Trixie. L'image dbt Debian 11 est remplacée par un build local. Le build Next.js et les 38 tests Playwright sont passés sur ordinateur et Pixel 7.
+- Revue indépendante `revue_s62` acceptée. 32 tests Python, droits SQL, cinq entrées invalides, CORS, 405/414/429, rotation de quatre mots de passe et reconnexion API/dbt reproduits. Airflow retourne 401 en accès anonyme, 200 au lecteur et 403 en modification.
+- Gitleaks, npm audit et pip-audit sont passés. Les cinq scans Trivy ont été reproduits. Zéro alerte critique pour l'API, le collecteur et dbt. Deux restent dans PostgreSQL et six dans Airflow. Le [rapport de sécurité](docs/security.md) détaille les alertes, la rotation et les limites du déploiement local.
+- L'installation de régression a chargé les 20 villes, passé les 67 contrôles dbt, relié la collecte Airflow au journal et vérifié la restauration et les droits. Les trois pages de démarrage ont répondu HTTP 200 après mise à jour de l'adresse Airflow dans la configuration jetable. Le script limite désormais le redémarrage au scheduler et vérifie la stabilité du port de l'API Airflow.

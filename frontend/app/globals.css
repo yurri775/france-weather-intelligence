@@ -8,6 +8,7 @@
   --muted: #a4b4cb;
   --line: #2a3a50;
   --accent: #70bafa;
+  --on-accent: #09243c;
   --accent-soft: #1b3858;
   --gold: #f0bf74;
   --cyan: #6ee2e5;
@@ -38,6 +39,7 @@
   --muted: #4b617c;
   --line: #d1ddea;
   --accent: #1466ae;
+  --on-accent: #fff;
   --accent-soft: #e2effd;
   --gold: #8e5307;
   --cyan: #00747d;
@@ -127,6 +129,7 @@ main:focus { outline: none; }
 .hero {
   --muted: #c2d3e6;
   --accent: #90d0ff;
+  --on-accent: #09243c;
   --success: #adf1d7;
   --success-bg: #173c3d;
   --warn: #ffe0ad;
@@ -162,12 +165,11 @@ main:focus { outline: none; }
 .primary-button {
   white-space: nowrap; display: inline-flex; align-items: center; justify-content: center;
   min-height: 41px; padding: .5rem .85rem; border: 1px solid transparent; border-radius: 10px;
-  background: var(--accent); color: #09243c; font-weight: 780; font-size: .9rem;
+  background: var(--accent); color: var(--on-accent); font-weight: 780; font-size: .9rem;
   transition: filter .16s, background-color .16s;
 }
 .primary-button:hover { filter: brightness(1.12); }
 [data-theme="light"] .primary-button { background: #176db5; color: white; }
-[data-theme="light"] .hero .primary-button { background: var(--accent); color: #09243c; }
 
 .freshness { display: inline-flex; align-items: center; justify-content: center; padding: .2rem .52rem;
   line-height: 1.45; font-size: .8rem; font-weight: 730; border-radius: 999px; white-space: nowrap; }
@@ -210,7 +212,7 @@ main:focus { outline: none; }
   overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 2px 8px #0003; }
 .map-layer-switch button { padding: .4rem .65rem; color: var(--text); font: inherit; font-size: .8rem; cursor: pointer; }
 .map-layer-switch button + button { border-left: 1px solid var(--line); }
-.map-layer-switch button[aria-pressed="true"] { background: var(--accent); color: white; }
+.map-layer-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .map-toolbar {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: .55rem .85rem; margin-top: .75rem;
 }

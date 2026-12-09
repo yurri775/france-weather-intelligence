@@ -1,7 +1,12 @@
 name: france-weather-intelligence
+
+x-unprivileged: &unprivileged
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   postgres:
-    image: postgres:16.13-trixie
+    image: postgres:16.16-trixie
     restart: unless-stopped
     environment:
       POSTGRES_DB: weather
@@ -31,8 +36,9 @@ services:
       retries: 20
 
   dbt:
+    <<: *unprivileged
     profiles: [tools]
-    image: ghcr.io/dbt-labs/dbt-postgres@sha256:37624cce09877ff03fd5f6b01355fdf5a3462a1b651d40d8b8edc1cf056eedf0
+    build: ./dbt
     depends_on:
       postgres:
         condition: service_healthy
@@ -50,6 +56,7 @@ services:
     networks: [warehouse]
 
   collector:
+    <<: *unprivileged
     image: ${WEATHER_COLLECTOR_IMAGE:-france-weather-intelligence-collector}
     profiles: [tools]
     build:
@@ -71,6 +78,7 @@ services:
     networks: [warehouse, egress]
 
   api:
+    <<: *unprivileged
     profiles: [live]
     build:
       context: .
@@ -85,6 +93,7 @@ services:
       PGHOST: postgres
       PGDATABASE: weather
       PGUSER: weather_reader
+      WEATHER_API_REQUESTS_PER_MINUTE: ${WEATHER_API_REQUESTS_PER_MINUTE:-1200}
       PGPASSWORD: "${WEATHER_READER_PASSWORD:?Run bash scripts/init-env.sh}"
       PGCONNECT_TIMEOUT: "5"
     networks: [warehouse, api_access]

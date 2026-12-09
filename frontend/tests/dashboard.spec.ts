@@ -40,7 +40,7 @@ test("mobile search, theme and city navigation are usable", async ({ page }) => 
   await page.goto("/");
   const search = page.getByRole("searchbox", { name: "Rechercher une ville ou une région" });
   await search.fill("ORLEANS");
-  const list = page.getByRole("region", { name: "Villes suivies" });
+  const list = page.getByRole("region", { name: "Villes suivies", exact: true });
   await expect(list.getByRole("link")).toHaveCount(1);
   await expect(list.getByRole("link")).toContainText("Orléans");
   await page.getByRole("button", { name: "Basculer le thème" }).click();

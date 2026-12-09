@@ -21,13 +21,13 @@ test("the retained weather sample has the expected freshness on screen", async (
 
   await page.goto("/");
   const overview = page.getByRole("region", { name: "Paris", exact: true });
-  await expect(overview.getByRole("status").getByText(badge, { exact: true })).toBeVisible();
+  await expect(overview.getByRole("status")).toHaveText(badge);
   await expect(overview.getByTestId("overview-temperature")).toHaveText(`${formatNumber(7.8)}°C`);
   await expect(overview.getByTestId("overview-source").locator("time")).toHaveAttribute("datetime", current.valid_at!);
   await overview.getByRole("link", { name: "Fiche de Paris" }).click();
 
   const conditions = page.getByRole("region", { name: "Conditions actuelles à Paris" });
-  await expect(conditions.getByRole("status").getByText(badge, { exact: true })).toBeVisible();
+  await expect(conditions.getByRole("status")).toHaveText(badge);
   await expect(conditions.getByTestId("city-temperature")).toHaveText(`${formatNumber(7.8)}°C`);
   await expect(page.getByTestId("city-source").locator("time")).toHaveAttribute("datetime", current.valid_at!);
   await expect(page.getByRole("region", { name: "Détail du relevé" }).getByText("4,5 °C", { exact: true })).toBeVisible();

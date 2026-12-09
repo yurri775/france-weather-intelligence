@@ -1,10 +1,14 @@
 """Serve the France Weather Intelligence read API."""
 
+from math import ceil
+from os import environ
+from time import monotonic
 from typing import Any
 
 import psycopg
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from starlette.middleware.base import RequestResponseEndpoint
 
 from . import repository
 from .api import analytics, cities, operations, weather
@@ -16,6 +20,42 @@ app.include_router(cities.router)
 app.include_router(weather.router)
 app.include_router(analytics.router)
 app.include_router(operations.router)
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+}
+REQUEST_TARGET_LIMIT = 4096
+REQUESTS_PER_MINUTE = int(environ.get("WEATHER_API_REQUESTS_PER_MINUTE", "1200"))
+if REQUESTS_PER_MINUTE < 1:
+    raise ValueError("WEATHER_API_REQUESTS_PER_MINUTE must be positive")
+_window = -1
+_request_count = 0
+
+
+@app.middleware("http")
+async def protect_read_api(request: Request, call_next: RequestResponseEndpoint) -> Response:
+    global _window, _request_count
+
+    target_size = len(request.scope.get("raw_path") or request.url.path.encode())
+    query_size = len(request.scope["query_string"])
+    if target_size + query_size > REQUEST_TARGET_LIMIT:
+        return JSONResponse(status_code=414, content={"detail": "Request target too long"}, headers=SECURITY_HEADERS)
+
+    now = monotonic()
+    window = int(now // 60)
+    if window != _window:
+        _window, _request_count = window, 0
+    if _request_count >= REQUESTS_PER_MINUTE:
+        headers = {**SECURITY_HEADERS, "Retry-After": str(ceil((window + 1) * 60 - now))}
+        return JSONResponse(status_code=429, content={"detail": "Too many requests"}, headers=headers)
+    _request_count += 1
+    response = await call_next(request)
+    response.headers.update(SECURITY_HEADERS)
+    return response
 
 
 @app.exception_handler(psycopg.Error)

@@ -22,7 +22,7 @@ export function Header() {
   return (
     <header className="site-header">
       <div className="container header-content">
-        <Link href="/" className="brand" aria-label="Météo Intelligence France, accueil">
+        <Link href="/" className="brand">
           <span className="brand-icon"><CloudSun size={21} aria-hidden /></span>
           <span className="brand-lines"><strong>Météo Intelligence</strong><small>FRANCE</small></span>
         </Link>

@@ -2,7 +2,7 @@
 
 import { MapPin, Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { reading } from "../lib/display";
 import { formatMeasure, type Units } from "../lib/preferences";
 import type { City, Current } from "../lib/weather";
@@ -12,7 +12,10 @@ function normalized(text: string) {
   return text.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 }
 
+const subscribeToHydration = () => () => {};
+
 export function CityList({ cities, observations, units }: { cities: City[]; observations: Current[]; units: Units }) {
+  const interactive = useSyncExternalStore(subscribeToHydration, () => true, () => false);
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState(false);
   const byCity = new Map(observations.map((observation) => [observation.location_id, observation]));
@@ -34,6 +37,7 @@ export function CityList({ cities, observations, units }: { cities: City[]; obse
           type="search"
           placeholder="Rechercher une ville"
           value={search}
+          disabled={!interactive}
           onChange={(event) => setSearch(event.currentTarget.value)}
         />
       </label>
@@ -57,7 +61,7 @@ export function CityList({ cities, observations, units }: { cities: City[]; obse
         })}
       </ul>
       {!query && filtered.length > 5 && (
-        <button className="text-button" type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        <button className="text-button" type="button" disabled={!interactive} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
           {expanded ? "Voir moins" : `Afficher les ${filtered.length} villes`}
         </button>
       )}

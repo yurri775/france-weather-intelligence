@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+targetRules = ["generic-api-key"]
+description = "Two public Open-Meteo field names used as metric keys"
+condition = "AND"
+paths = ['(^|/)frontend/app/villes/\[city\]/page\.tsx$']
+regexTarget = "secret"
+regexes = ['^(relative_humidity_2m|wind_gusts_10m)$']

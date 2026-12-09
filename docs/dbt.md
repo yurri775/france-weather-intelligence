@@ -11,7 +11,7 @@ docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U weather_admin -d w
 docker compose run -T --rm --no-deps dbt build
 ```
 
-The pinned container runs dbt Core and dbt-postgres 1.9.0. The `weather_dbt` role reads the geographic and observation tables and owns the staging, intermediate and analytics schemas. The API reader can query analytics views.
+Compose builds the dbt container with dbt Core 1.9.11 and dbt-postgres 1.9.1. The `weather_dbt` role reads the geographic and observation tables and owns the staging, intermediate and analytics schemas. The API reader can query analytics views.
 
 Staging models expose locations, current conditions, ERA5 history, forecast snapshots and CAMS air quality. Typed column names show the measurement units, including °C, km/h, mm and µg/m³. SQL nulls represent missing measurements. Measured zeroes remain zeroes. The YAML schema and data tests describe and enforce the grain of each model.
 

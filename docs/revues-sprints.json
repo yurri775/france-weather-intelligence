@@ -278,5 +278,33 @@
     "action": "accept",
     "actor": "revue_s61",
     "evidence": "Rejeu indépendant de scripts/check-installation.py, code 0 sur deux projets Docker isolés et ports 32779/32778. Collectes de 20 villes, 14 400 lignes ERA5, 3 500 points de prévision, 1 440 points air, dbt 67 PASS et validation Airflow liée à cd3229bd-061a-4f99-8509-e9599f39a46e. Empreintes des neuf tables identiques après redémarrage et restauration. Lecture API réelle et restrictions des rôles restaurées, vérifiées en SQL. SQLite fonctionne en parallèle. npm ci et build, trois pages HTTP 200. Nettoyage complet, IDs des services existants conservés, Redis PONG et endpoints actuels HTTP 200. Superset était déjà en boucle au premier contrôle."
+  },
+  {
+    "at": "2026-12-09T10:27:38.991427+00:00",
+    "task": "S6.2",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "Build, lint et typage OK. Suite initiale 33/36, puis les quatre cas touchés repassent après correction du focus et des sélecteurs. Axe contrôle huit pages sur deux thèmes, Playwright exécute desktop et mobile. make coverage: 32 tests, 55% des collecteurs. Panne injectée: trois timeouts, journal failed, mesure identique et badge Relevé ancien vérifié après état À jour sur les deux profils. Quatre parcours panne réussis et 84% de couverture FastAPI sur ce scénario. Nettoyage vérifié."
+  },
+  {
+    "at": "2026-12-09T10:33:42.027900+00:00",
+    "task": "S6.2",
+    "action": "accept",
+    "actor": "revue_s62",
+    "evidence": "Rejeu indépendant sur 0d9fabe et l’index courant. Lint, TypeScript et build réussis. Playwright 36/36, 18 desktop et 18 Pixel 7, huit pages avec axe dans les deux thèmes et navigation clavier. make coverage: 32 tests réussis, branches et lignes ingestion/weather à 55 %. scripts/check-weather-outage.py: quatre parcours, trois timeouts, journal failed, zéro écriture et mesure conservée avec Relevé ancien. Couverture FastAPI du scénario à 84 %. Nettoyage des ressources de test et API existante HTTP 200 vérifiés."
+  },
+  {
+    "at": "2026-12-09T10:56:38.509992+00:00",
+    "task": "S6.3",
+    "action": "submit",
+    "actor": "developpeur",
+    "evidence": "docs/security.md and check-security-runtime.py. Disposable PostgreSQL/API/dbt stack: five 422 inputs, 405, 414, 429 with Retry-After, CORS denial, headers and least-privilege queries. Four passwords rotated; old credentials rejected over TCP, API and dbt reconnected. Isolated Airflow DAG 401 unauthenticated, 200 viewer read, 403 viewer update. make quality 32 tests. Next production build and 12/12 targeted Playwright repetitions. Gitleaks 8.30.1 history and worktree 0 findings, npm and pip-audit 0, Trivy 0.77.0 five images with before/after counts and critical residual findings in report. Fresh install reached all 67 dbt checks, Airflow ingest/validation and PostgreSQL restart/restore. Full browser and end of install tracked separately."
+  },
+  {
+    "at": "2026-12-09T11:02:28.504522+00:00",
+    "task": "S6.3",
+    "action": "accept",
+    "actor": "revue_s62",
+    "evidence": "Revue independante de S6.3. make quality 32 tests. check-security-runtime.py code 0 sur weather-s63-b71061cde2: droits, CORS, 405/414/422/429, Retry-After, en-tetes et rotation des quatre mots de passe avec reconnexion API/dbt. Airflow jetable 401 anonyme, 200 lecteur, 403 modification. Gitleaks 8.30.1 et npm sans avis, pip-audit 2.10.1 16 dependances sans avis. Trivy 0.77.0 cinq rapports reproduits: PostgreSQL 2/102, API 0/61, collecteur 0/61, dbt 0/64, Airflow 6/511 critiques/elevees. Risques restants documentes pour usage local. Pile de securite supprimee, API habituelle HTTP 200."
   }
 ]

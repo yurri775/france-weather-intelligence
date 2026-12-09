@@ -63,6 +63,16 @@ See [PostgreSQL setup, validation and backup](docs/postgresql.md).
 
 See [local Airflow setup and verification](docs/airflow.md) for the separate Airflow 3.4 stack.
 
+## End-to-end checks
+
+`make coverage` runs the Python unit tests and reports statement and branch coverage for `ingestion/weather`. With the warehouse running and Chromium installed as described in the frontend guide, run the isolated outage scenario from WSL.
+
+```sh
+python3 scripts/check-weather-outage.py
+```
+
+The check uses a temporary PostgreSQL database and a separate FastAPI instance. A mocked provider response creates a Paris reading. The scenario advances its age by an hour, then injects three transport timeouts. Desktop and mobile Chromium verify the initial freshness and the later warning, both on the overview and on the city page. The collector test compares the stored observation before and after the failures. The test also reports FastAPI coverage for the requests exercised during the scenario.
+
 ## API and dashboard verification
 
 See [the API guide](docs/api.md) for reading samples and analytics. The [frontend guide](frontend/README.md) includes the production build and browser verification.

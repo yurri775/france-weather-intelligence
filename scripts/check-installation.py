@@ -107,9 +107,11 @@ def start_frontend(root, api_url):
         try:
             base = f"http://127.0.0.1:{port}"
             wait_for(lambda: b"overview-temperature" in request(base, "/"), "Next.js dashboard")
-            operations = request(base, "/operations")
-            assert b"weather_current_ingestion" in operations
-            assert b"database_maintenance" in operations and b"/dags/weather_current_ingestion/runs/" in operations
+            def operations_ready():
+                operations = request(base, "/operations")
+                return b"database_maintenance" in operations and b"/dags/weather_current_ingestion/runs/" in operations
+
+            wait_for(operations_ready, "Airflow DAGs and the validation link in Operations", timeout=60)
             assert b"Ville favorite" in request(base, "/parametres")
             print("Dashboard overview, Operations and Settings returned HTTP 200.", flush=True)
         finally:
@@ -240,7 +242,8 @@ def check_installation(root, project):
         print("PostgreSQL contents survived a restart alongside the standalone SQLite collector.", flush=True)
         print(before, flush=True)
         verify_restore(root, meteorology)
-        run(root, [*orchestration, "up", "-d", "--wait", "airflow-scheduler"])
+        run(root, [*orchestration, "up", "-d", "--no-deps", "--no-recreate", "--wait", "airflow-scheduler"])
+        assert only_local_port(output(root, [*orchestration, "port", "airflow-api", "8080"])) == airflow_url
         start_frontend(root, api_url)
     finally:
         for command, name in ((orchestration, f"{project}-airflow"), (meteorology, project)):
@@ -248,8 +251,9 @@ def check_installation(root, project):
                 [*command, "-p", name, "down", "--volumes", "--remove-orphans"],
                 cwd=root, env=ISOLATED_ENV, check=False,
             )
-        subprocess.run(["docker", "image", "rm", f"{project}-api", f"{project}-collector", f"{project}-airflow-image"],
-                       cwd=root, env=ISOLATED_ENV, check=False, capture_output=True)
+        images = [f"{project}-{suffix}" for suffix in ("api", "collector", "dbt", "airflow-image")]
+        subprocess.run(["docker", "image", "rm", *images], cwd=root, env=ISOLATED_ENV,
+                       check=False, capture_output=True)
 
 
 def main():
