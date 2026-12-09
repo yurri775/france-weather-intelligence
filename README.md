@@ -1,12 +1,52 @@
 # France Weather Intelligence
 
-Local weather data platform for 20 cities across 13 metropolitan French regions. It connects Open-Meteo collectors, PostgreSQL, dbt, Airflow, FastAPI and a Next.js dashboard.
+**Un tableau de bord météo pour 20 villes françaises. Une chaîne de données complète, de la collecte au suivi Airflow.**
 
-## First installation in WSL
+Explorez les conditions actuelles, comparez le ressenti entre deux villes et suivez la qualité de l’air, les prévisions et les tendances historiques. Chaque relevé indique sa source et son heure de validité. Le tableau de bord signale les données anciennes quand la collecte prend du retard.
 
-Install Docker with Compose v2, OpenSSL, Python 3.11 or later and Node.js 20.9 or later. Run from the repository root. The initialization script creates the local database credentials.
+[Démarrer en local](#demarrage-rapide) · [Voir la démonstration](#demonstration) · [Explorer l’architecture](#architecture) · [Consulter la documentation](#documentation)
 
-```sh
+![Tableau de bord France Weather Intelligence avec relevé actuel, fraîcheur et carte des villes suivies](docs/screenshots/dashboard.jpg)
+
+*Capture du tableau de bord local alimenté par des données Open-Meteo. Le réseau couvre 20 villes dans les 13 régions métropolitaines.*
+
+## Ce que vous pouvez explorer
+
+| Vue | À découvrir |
+| --- | --- |
+| **Accueil et fiches villes** | Température, ressenti, vent, humidité et comparaison entre villes. |
+| **Carte interactive** | Marqueurs cliquables, filtre régional et affichage par température, ressenti ou indice de qualité de l’air. Fonds de carte, relief, satellite et couverture nuageuse selon la couche sélectionnée. |
+| **Prévisions** | Détail horaire sur 24, 48 ou 168 heures et synthèse quotidienne sur sept jours. |
+| **Qualité de l’air** | Classement selon l’indice européen, évolution horaire et détail des polluants. |
+| **Analyses** | Tendances ERA5, moyennes des villes suivies par région et extrêmes de température. |
+| **Opérations et paramètres** | Fraîcheur par ville, exécutions Airflow, validation dbt, thème et préférences d’affichage. |
+
+Les conditions, le ressenti et les prévisions sont des estimations issues de modèles. Pour comparer une valeur avec une autre application météo, vérifiez l’emplacement, l’heure de validité et la source affichée.
+
+<a id="demonstration"></a>
+
+## Démonstration
+
+| Carte interactive | Fiche de Paris |
+| --- | --- |
+| [![Carte des relevés météo et des villes suivies](docs/screenshots/carte.jpg)](docs/screenshots/carte.jpg) | [![Fiche météo Paris avec relevé, ressenti et prévisions horaires](docs/screenshots/paris.jpg)](docs/screenshots/paris.jpg) |
+
+1. Sur l’accueil, cherchez **Paris** et ouvrez sa fiche. Repérez le ressenti, l’heure de validité et la source.
+2. Sur **Live Map**, filtrez les villes par région, changez l’indicateur affiché, puis ouvrez une ville depuis son marqueur.
+3. Sur **Analyses**, comparez une région à l’ensemble des villes suivies. Sur **Opérations**, retrouvez la fraîcheur des données et la dernière validation dbt.
+
+<a id="demarrage-rapide"></a>
+
+## Démarrage rapide
+
+**Prérequis** · WSL, Docker avec Compose v2, OpenSSL, Python 3.11+ et Node.js 20.9+. Le premier chargement récupère les données de l’API publique Open-Meteo et nécessite une connexion Internet.
+
+Depuis WSL, clonez le dépôt et initialisez les données.
+
+```bash
+git clone https://github.com/yurri775/france-weather-intelligence.git
+cd france-weather-intelligence
+
 bash scripts/init-env.sh
 docker compose up -d --wait postgres
 docker compose run --build --rm collector --history
@@ -14,6 +54,11 @@ docker compose run --rm collector --forecast
 docker compose run --rm collector --air-quality
 docker compose run --rm collector
 docker compose run -T --rm dbt build
+```
+
+Démarrez Airflow, l’API et le tableau de bord.
+
+```bash
 bash scripts/start-airflow-weather.sh
 docker compose --profile live up -d --build --wait api
 python3 scripts/init-dashboard-airflow.py
@@ -21,62 +66,72 @@ npm --prefix frontend ci
 npm --prefix frontend run dev
 ```
 
-Open the [dashboard](http://127.0.0.1:3000), the [FastAPI documentation](http://127.0.0.1:8001/docs) or [Airflow](http://127.0.0.1:8082). The API and Airflow listen on localhost. PostgreSQL uses a private Docker network. The first historical import loads 30 complete UTC days ending seven days before the current date. These initial collections use the Open-Meteo public API and require network access.
+| Service | Adresse locale |
+| --- | --- |
+| Tableau de bord | [127.0.0.1:3000](http://127.0.0.1:3000) |
+| API et Swagger | [127.0.0.1:8001/docs](http://127.0.0.1:8001/docs) |
+| Airflow | [127.0.0.1:8082](http://127.0.0.1:8082) |
 
-For later starts, run the Airflow startup script, the API Compose command and the frontend dev command. The existing PostgreSQL volume keeps previously collected data.
+Le premier import historique charge 30 jours UTC complets jusqu’à J−7. Aux démarrages suivants, relancez Airflow, FastAPI et Next.js. Les données collectées restent dans le volume PostgreSQL. Pour les identifiants locaux et les ports, voir le [guide Airflow](docs/airflow.md) et le [guide frontend](frontend/README.md).
 
-## Installation and recovery check
+## Architecture
 
-Run `python3 scripts/check-installation.py` from WSL. It uses fresh Docker projects, volumes and automatically allocated localhost ports. It runs the installation with real Open-Meteo data, checks the services and verifies a PostgreSQL restart and a side-by-side restoration. The temporary projects and archive are removed after the check. See [PostgreSQL backup and restore](docs/postgresql.md#backup-and-restore).
+```mermaid
+flowchart LR
+    OM["Open-Meteo"] --> COL["Collecteurs Python"]
+    AF["Airflow"] --> COL
+    COL --> RAW["PostgreSQL · données brutes"]
+    AF --> DBT["dbt · tests et modèles"]
+    RAW --> DBT
+    DBT --> MARTS["PostgreSQL · vues analytiques"]
+    MARTS --> API["FastAPI · lecture"]
+    API --> UI["Next.js · tableau de bord"]
+```
 
-## Legacy SQLite collector
+Airflow planifie la collecte et vérifie les transformations. FastAPI expose les relevés, les prévisions, les agrégats et l’état du pipeline. Les pages Next.js interrogent l’entrepôt via FastAPI. Les lectures du tableau de bord ne déclenchent pas de collecte chez le fournisseur.
 
-The standalone collector requires Python 3.11 or later with SQLite and system timezone data. Run from the repository root in WSL.
+## Vérifier l’installation
 
-```sh
+| Contrôle | Commande depuis WSL |
+| --- | --- |
+| Qualité Python · Ruff, mypy et Pytest | `make quality` |
+| Couverture des collecteurs | `make coverage` |
+| Installation complète, persistance et restauration PostgreSQL | `python3 scripts/check-installation.py` |
+| Panne du fournisseur jusqu’à l’avertissement de fraîcheur | `python3 scripts/check-weather-outage.py` |
+| Droits SQL, protections HTTP et rotation des secrets | `python3 scripts/check-security-runtime.py` |
+
+Les parcours Playwright sur ordinateur et mobile, ainsi que l’installation de Chromium, sont détaillés dans le [guide frontend](frontend/README.md). L’installation complète se déroule sur des volumes et ports temporaires. [Sauvegarde et restauration PostgreSQL](docs/postgresql.md#backup-and-restore).
+
+## Documentation
+
+| Sujet | Guide |
+| --- | --- |
+| Concevoir et exploiter la chaîne de données | [Architecture](docs/architecture.md) · [PostgreSQL](docs/postgresql.md) · [dbt](docs/dbt.md) · [Airflow](docs/airflow.md) |
+| Intégrer le produit | [Contrat FastAPI](docs/api.md) · [Frontend et Playwright](frontend/README.md) |
+| Vérifier le périmètre et les résultats | [Sécurité locale](docs/security.md) · [Cahier des charges](docs/cahier-des-charges.md) · [Phases](TASKS.md) · [Sprints](docs/sprints.md) · [Journal de progression](PROGRESS.md) |
+
+Exécutez `python3 scripts/sprint.py status` pour voir la tâche ouverte et son état de revue. Les tests de la plateforme couvrent une installation locale sous WSL. Les limites de déploiement et les alertes d’images résiduelles sont détaillées dans la [revue de sécurité](docs/security.md).
+
+<details>
+<summary>Utiliser uniquement le collecteur SQLite</summary>
+
+Python 3.11+, SQLite et les données de fuseaux horaires du système sont nécessaires.
+
+```bash
 python3 -m venv --without-pip .venv
 .venv/bin/python -m ingestion.weather.current --city paris
 make ingest
 make test
 ```
 
-Omit `--city` for all cities. Repeat it to select multiple cities. Edit `ingestion/config/cities.json` to extend coverage. The default database is `data/weather.sqlite3`. Use `--database` to set another path. A partial failure exits with status 1 and preserves successful writes. A local configuration or storage error exits with status 2.
+Sans `--city`, le collecteur parcourt toute la liste. Répétez `--city` pour sélectionner plusieurs villes. La base par défaut est `data/weather.sqlite3`, modifiable avec `--database`. Le code de sortie 1 indique un échec partiel et conserve les écritures réussies. Le code 2 indique une erreur locale de configuration ou de stockage.
 
-Open-Meteo provides model estimates. Each sample retains its UTC validity and collection times, source and interval. Missing measurements are persisted as null. The sample key is city, validity time and source.
+Le registre se trouve dans [`ingestion/config/cities.json`](ingestion/config/cities.json). Pour contrôler son extension de bout en bout avec PostgreSQL, lancez `bash scripts/check-run-log.sh` lorsque l’entrepôt est disponible.
 
-Data by [Open-Meteo](https://open-meteo.com/en/docs) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Use of the public endpoint is subject to the [Open-Meteo terms](https://open-meteo.com/en/terms).
+</details>
 
-See [architecture](docs/architecture.md), [tasks](TASKS.md) and [progress](PROGRESS.md).
+## Données et attributions
 
-## Python quality checks and city registry
+Données météo, historiques et qualité de l’air fournies par Open-Meteo sous CC BY 4.0. L’utilisation du service public suit les conditions du fournisseur. [Documentation Open-Meteo](https://open-meteo.com/en/docs) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Conditions d’utilisation](https://open-meteo.com/en/terms).
 
-Run `make quality` in WSL with Docker available. It creates a clean Python 3.13 environment in a disposable container, installs the pinned development tools, then runs Ruff, mypy and Pytest. The source mount is read-only. Package installation needs network access.
-
-To verify a registry extension against PostgreSQL, run `bash scripts/check-run-log.sh` with the local warehouse running. The check adds Angers to a temporary copy of the JSON registry, invokes the collector with that file and checks the location and synthetic weather sample in a disposable database.
-
-## PostgreSQL mode
-
-Run the collector with a private PostgreSQL warehouse and separate service roles.
-See [PostgreSQL setup, validation and backup](docs/postgresql.md).
-
-## Local Airflow
-
-See [local Airflow setup and verification](docs/airflow.md) for the separate Airflow 3.4 stack.
-
-## End-to-end checks
-
-`make coverage` runs the Python unit tests and reports statement and branch coverage for `ingestion/weather`. With the warehouse running and Chromium installed as described in the frontend guide, run the isolated outage scenario from WSL.
-
-```sh
-python3 scripts/check-weather-outage.py
-```
-
-The check uses a temporary PostgreSQL database and a separate FastAPI instance. A mocked provider response creates a Paris reading. The scenario advances its age by an hour, then injects three transport timeouts. Desktop and mobile Chromium verify the initial freshness and the later warning, both on the overview and on the city page. The collector test compares the stored observation before and after the failures. The test also reports FastAPI coverage for the requests exercised during the scenario.
-
-## API and dashboard verification
-
-See [the API guide](docs/api.md) for reading samples and analytics. The [frontend guide](frontend/README.md) includes the production build and browser verification.
-
-The [original specification](docs/cahier-des-charges.md) and [phase tracker](TASKS.md) describe the full project. Run the [dbt setup](docs/dbt.md) to enable regional temperature analytics.
-
-Track the active sprint task with `python3 scripts/sprint.py status` in WSL. Each task has an acceptance check and an independent reviewer. See the [sprint plan](docs/sprints.md).
+La carte utilise MapLibre et affiche les attributions propres à chaque couche, notamment OpenStreetMap/OpenFreeMap, OpenTopoMap, NASA GIBS et EUMETSAT. La carte locale utilise Natural Earth. Le fond satellite NASA GIBS correspond au jour UTC précédent. [Couches et attributions du tableau de bord](frontend/README.md).
