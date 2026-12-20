@@ -92,6 +92,8 @@ Airflow planifie la collecte et vérifie les transformations. FastAPI expose les
 
 ## Vérifier l’installation
 
+La CI Data quality exécute `make coverage` sur les pull requests et conserve le rapport de tests et de couverture. Les tests de collecte utilisent des jeux de réponse contrôlés. Lors du premier essai local sous Docker, 32 tests sont passés. La couverture de `ingestion/weather` était de 55 % avec la mesure des branches activée.
+
 | Contrôle | Commande depuis WSL |
 | --- | --- |
 | Qualité Python · Ruff, mypy et Pytest | `make quality` |

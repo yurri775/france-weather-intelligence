@@ -1,0 +1,28 @@
+name: Data quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ingestion:
+    name: Python quality and data contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run the local quality checks with branch coverage
+        shell: bash
+        run: make coverage 2>&1 | tee data-quality.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: data-quality-report
+          path: data-quality.txt
+          if-no-files-found: ignore
