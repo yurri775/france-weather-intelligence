@@ -1,0 +1,180 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python · Ruff, mypy, Pytest, couverture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Contrôles qualité et tests
+        run: make quality
+      - name: Couverture des collecteurs
+        run: make coverage
+
+  frontend:
+    name: Frontend · ESLint, TypeScript, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installer les dépendances
+        working-directory: frontend
+        run: npm ci
+      - name: ESLint
+        working-directory: frontend
+        run: npm run lint
+      - name: TypeScript
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Build Next.js
+        working-directory: frontend
+        run: npm run build
+
+  data:
+    name: Données · PostgreSQL, dbt, API, DAGs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Préparer les secrets locaux éphémères
+        run: bash scripts/init-env.sh
+      - name: Démarrer PostgreSQL et compiler dbt
+        run: |
+          docker compose up -d --wait postgres
+          docker compose --profile tools run -T --rm --no-deps --build dbt compile
+      - name: Migrations, modèles dbt et fixtures d’intégrité
+        run: bash scripts/check-dbt-staging.sh
+      - name: API sur données de test contrôlées
+        run: bash scripts/check-api-fixtures.sh
+      - name: Journal d’ingestion contrôlé
+        run: bash scripts/check-run-log.sh
+      - name: Vérifier l’import des DAGs Airflow
+        run: bash scripts/check-dags.sh
+
+  outage:
+    name: Panne Open-Meteo · fraîcheur et reprise · Playwright
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Installer les dépendances et Chromium
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend exec -- playwright install --with-deps chromium
+      - name: Préparer PostgreSQL et les images
+        run: |
+          bash scripts/init-env.sh
+          docker compose up -d --wait postgres
+          docker compose --profile tools build dbt collector
+      - name: Rejouer frais, panne et reprise
+        run: python3 scripts/check-weather-outage.py
+
+  docker:
+    name: Docker · images versionnées, déploiement, restauration, Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COMPOSE_PROJECT_NAME: ci-smoke
+    steps:
+      - uses: actions/checkout@v7
+      - name: Calculer le tag court du commit
+        run: echo "SHORT_SHA=${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+      - name: Préparer les secrets locaux éphémères
+        run: bash scripts/init-env.sh
+      - name: Valider la configuration Docker Compose
+        run: docker compose --profile live --profile tools config -q
+      - name: Construire les images estampillées et vérifier le déploiement
+        run: |
+          python3 scripts/deploy.py deploy \
+            --ref "$GITHUB_SHA" --project ci-smoke \
+            --api-port 0 --frontend-port 0 \
+            --fixture-city paris --city paris
+      - name: Restaurer PostgreSQL dans une base séparée
+        run: python3 scripts/check-restore.py --project ci-smoke --output data/restore-ci.json
+      - name: Scanner l’image API avec Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: france-weather-intelligence-api:${{ env.SHORT_SHA }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL
+      - name: Scanner l’image collecteur avec Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: france-weather-intelligence-collector:${{ env.SHORT_SHA }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL
+      - name: Scanner l’image dbt avec Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: france-weather-intelligence-dbt:${{ env.SHORT_SHA }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL
+      - name: Scanner l’image frontend avec Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: france-weather-intelligence-frontend:${{ env.SHORT_SHA }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL
+      - name: Nettoyer la pile de test
+        if: always()
+        run: python3 scripts/deploy.py cleanup --project ci-smoke || true
+
+  security:
+    name: Sécurité · secrets, dépendances
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.19.0"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Audit des secrets avec Gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+            | tar -xz -C /tmp gitleaks
+          PATH="/tmp:$PATH" python3 scripts/check-secrets.py
+      - name: Audit des dépendances Python
+        run: |
+          python -m pip install --quiet "pip-audit==2.10.1"
+          pip-audit -r backend/requirements.txt
+      - name: Audit des dépendances npm
+        run: npm --prefix frontend audit --audit-level=high
