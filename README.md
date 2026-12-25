@@ -98,9 +98,26 @@ Airflow planifie la collecte et vérifie les transformations. FastAPI expose les
 | Couverture des collecteurs | `make coverage` |
 | Installation complète, persistance et restauration PostgreSQL | `python3 scripts/check-installation.py` |
 | Panne du fournisseur jusqu’à l’avertissement de fraîcheur | `python3 scripts/check-weather-outage.py` |
+| Déploiement versionné A → B → retour A avec données conservées | `python3 scripts/check-deployment.py --ref-a <sha-a> --ref-b <sha-b>` |
+| Restauration dans une base séparée, droits et durée mesurée | `python3 scripts/check-restore.py --output data/demo/restore.json` |
+| Import des six DAG Airflow dans l’image épinglée | `bash scripts/check-dags.sh` |
 | Droits SQL, protections HTTP et rotation des secrets | `python3 scripts/check-security-runtime.py` |
 
 Les parcours Playwright sur ordinateur et mobile, ainsi que l’installation de Chromium, sont détaillés dans le [guide frontend](frontend/README.md). L’installation complète se déroule sur des volumes et ports temporaires. [Sauvegarde et restauration PostgreSQL](docs/postgresql.md#backup-and-restore).
+
+## Déploiement versionné et démonstration
+
+Chaque image applicative est estampillée avec le SHA du commit déployé. L’API expose `/version` et `X-Weather-Version`, le pied de page du tableau de bord affiche la même révision et les images portent le label OCI `org.opencontainers.image.revision`. Aucun tag `latest` n’est utilisé : les valeurs locales par défaut sont explicites (`:local`) et le déploiement produit des tags par SHA.
+
+```bash
+python3 scripts/deploy.py deploy --ref <sha-a> --project demo --api-port 0 --frontend-port 0 \
+  --seed-city paris --city paris
+python3 scripts/deploy.py status --project demo
+python3 scripts/deploy.py rollback --project demo --city paris
+python3 scripts/deploy.py cleanup --project demo
+```
+
+`deploy.py` construit les images depuis un contexte `git archive` du commit, travaille dans un projet Compose isolé et réutilise son volume PostgreSQL pendant le déploiement et le retour arrière. `cleanup` ne supprime que les conteneurs, réseaux et volume du projet de démonstration indiqué. Le parcours automatisé `check-deployment.py` compare l’empreinte des neuf tables brutes avant et après chaque étape. La fiche [Déploiement, panne et restauration](docs/deploiement-demo.md) consigne les mesures réelles, le scénario de panne Open-Meteo, la restauration séparée et le workflow [GitHub Actions](.github/workflows/ci.yml).
 
 ## Documentation
 
@@ -109,6 +126,7 @@ Les parcours Playwright sur ordinateur et mobile, ainsi que l’installation de 
 | Concevoir et exploiter la chaîne de données | [Architecture](docs/architecture.md) · [PostgreSQL](docs/postgresql.md) · [dbt](docs/dbt.md) · [Airflow](docs/airflow.md) |
 | Intégrer le produit | [Contrat FastAPI](docs/api.md) · [Frontend et Playwright](frontend/README.md) |
 | Vérifier le périmètre et les résultats | [Sécurité locale](docs/security.md) · [Cahier des charges](docs/cahier-des-charges.md) · [Phases](TASKS.md) · [Sprints](docs/sprints.md) · [Journal de progression](PROGRESS.md) |
+| Déployer, revenir en arrière et restaurer | [Déploiement, panne et restauration](docs/deploiement-demo.md) · [Script vidéo](docs/demo-video.md) · [Workflow GitHub Actions](.github/workflows/ci.yml) |
 
 Exécutez `python3 scripts/sprint.py status` pour voir la tâche ouverte et son état de revue. Les tests de la plateforme couvrent une installation locale sous WSL. Les limites de déploiement et les alertes d’images résiduelles sont détaillées dans la [revue de sécurité](docs/security.md).
 

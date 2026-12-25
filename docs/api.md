@@ -16,6 +16,7 @@ port 8001 on loopback and uses the PostgreSQL reader account.
 | --- | --- |
 | `/health` | Warehouse connectivity |
 | `/ready` | Read access to the warehouse relations used by the API, including the regional dbt view |
+| `/version` | Deployed revision: `{"version":"<sha>","service":"api"}` |
 | `/api/v1/cities` | Paged active city registry |
 | `/api/v1/cities/{city_id}` | Active city coordinates, region and time zone |
 | `/api/v1/weather/current` | Paged latest modeled conditions |
@@ -41,6 +42,13 @@ curl 'http://127.0.0.1:8001/api/v1/air-quality?q=lille'
 ```
 
 The `/v1/weather/...` compatibility routes retain their response shapes, including the array returned by `/v1/weather/current`.
+
+Every API response carries the `X-Weather-Version` header and the dashboard footer displays the same revision (`data-testid="deployed-version"`). `WEATHER_VERSION` is injected at image build time as an OCI `org.opencontainers.image.revision` label and at runtime into the API and Next.js services. `python3 scripts/deploy.py deploy --ref <sha>` builds commit-tagged images and verifies `/version`, the header, the rendered page version and an optional city reading.
+
+```sh
+curl -fsS http://127.0.0.1:8001/version
+curl -fsSI http://127.0.0.1:8001/version | grep -i x-weather-version
+```
 
 `/ready` returns `{"status":"ready"}` once the reader role can access the required relations. It returns 503 when PostgreSQL or a required relation is unavailable. The probe checks the schema and permissions and works with empty tables. Apply the [dbt setup](dbt.md) before checking readiness.
 

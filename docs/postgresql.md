@@ -60,6 +60,14 @@ docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U weather_admin -d w
 
 After a full collection, run `bash scripts/check-warehouse.sh` for a restore in a temporary database. The isolated installation check in the [README](../README.md) also compares restored observation rows, the ingestion journal and analytics access. Use a copy with collection stopped for an exact comparison with the source database.
 
+For a measured restore into a separate database, run:
+
+```sh
+python3 scripts/check-restore.py --output data/demo/restore.json
+```
+
+The script dumps the active warehouse, restores it into a separate `weather_restore_*` database, compares the fingerprints of the nine raw tables, checks the observation/journal counts and `weather_reader` grants, then drops only that temporary database. With an isolated deployment project, pass `--project <nom-du-projet>`. The measured results are recorded in [Déploiement, panne et restauration](deploiement-demo.md).
+
 ## Seven-day forecasts
 
 On an existing warehouse, apply the migration once before the first forecast collection. A fresh volume applies it during initialization.

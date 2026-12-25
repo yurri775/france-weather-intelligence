@@ -28,6 +28,8 @@ npm --prefix frontend run test:dashboard
 
 The suite uses Playwright’s desktop Chromium and Pixel 7 profiles. The automated accessibility scan runs on eight pages with both colour themes and checks the WCAG A and AA rules supported by axe-core. The keyboard checks cover the skip link and map pins. [Playwright accessibility testing](https://playwright.dev/docs/accessibility-testing)
 
+Le pied de page affiche `WEATHER_VERSION` (`data-testid="deployed-version"`). En développement local, la valeur par défaut est `dev` ; les images Docker et `scripts/deploy.py` injectent le SHA du commit déployé.
+
 Current weather cards show the API's data freshness and validity timestamp. Overview averages and rankings use the cities with recent observations. The daily trend comes from historical ERA5 data and identifies the number of cities covered. The air-quality index uses the available CAMS Europe estimates.
 
 ## Opérations et paramètres

@@ -29,7 +29,7 @@ pip-audit -r backend/requirements.txt -f json
 
 Le contrôle de sécurité utilise un projet Docker jetable. Il vérifie les ports et les droits des rôles, la lecture autorisée, l’écriture refusée au lecteur, le CORS, les réponses 405/414/422/429, les en-têtes et la rotation de quatre mots de passe. Après rotation, il vérifie les anciens et nouveaux mots de passe en TCP sur le réseau interne, puis relance l’API et dbt avec les nouvelles valeurs. Sur l’installation Airflow jetable, la lecture d’un DAG a retourné 401 sans jeton et 200 avec le compte viewer. Une mise à jour par ce compte a retourné 403.
 
-Gitleaks 8.30.1 n’a signalé aucune fuite dans les huit commits inspectés et les fichiers publiables du répertoire de travail. La configuration limite l’exception à deux noms de champs publics Open-Meteo que la règle de clés génériques avait signalés sur la fiche ville. npm audit et pip-audit 2.10.1 n’ont remonté aucun avis pour les dépendances résolues de l’application.
+Gitleaks 8.30.1 n’a signalé aucune fuite dans l’historique local et les fichiers publiables du répertoire de travail. La configuration limite l’exception à deux noms de champs publics Open-Meteo que la règle de clés génériques avait signalés sur la fiche ville. npm audit et pip-audit 2.10.1 n’ont remonté aucun avis pour les dépendances résolues de l’application. Le workflow GitHub Actions rejoue ces trois contrôles et scanne les images taguées par commit avec Trivy (sévérité `CRITICAL`, correctifs disponibles uniquement).
 
 ## Images Docker
 
@@ -47,9 +47,9 @@ Trivy 0.77.0, base téléchargée le 9 décembre 2026. Les comptages incluent le
 docker compose pull postgres
 docker compose --profile live --profile tools build api collector dbt
 docker compose --env-file .env.airflow -f airflow.compose.yml build
-for image in postgres:16.16-trixie france-weather-intelligence-api \
-    france-weather-intelligence-collector france-weather-intelligence-dbt \
-    france-weather-airflow:3.4.0-dbt1.9-python3.13
+for image in postgres:16.16-trixie france-weather-intelligence-api:local \
+    france-weather-intelligence-collector:local france-weather-intelligence-dbt:local \
+    france-weather-intelligence-frontend:local france-weather-airflow:3.4.0-dbt1.9-python3.13
 do
   trivy image --image-src docker --scanners vuln --format json \
     --output "trivy-${image%%:*}.json" "$image"
