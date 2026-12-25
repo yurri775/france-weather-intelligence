@@ -6,7 +6,7 @@ project="weather-airflow-test-$(date +%s)-$$"
 temp_dir=$(mktemp -d)
 env_file="$temp_dir/.env.airflow"
 unset AIRFLOW_DB_PASSWORD AIRFLOW_JWT_SECRET AIRFLOW_API_SECRET AIRFLOW_FERNET_KEY
-export AIRFLOW_UI_PORT=0
+export AIRFLOW_UI_PORT=0 WEATHER_AIRFLOW_IMAGE="$project-airflow" WEATHER_VERSION=airflow-check
 compose() {
     docker compose --env-file "$env_file" -f airflow.compose.yml -p "$project" "$@"
 }

@@ -157,5 +157,10 @@ class ServiceStatus(BaseModel):
     status: Literal["ok", "ready"]
 
 
+class VersionInfo(BaseModel):
+    version: str
+    service: Literal["api"]
+
+
 class ApiError(BaseModel):
     detail: str

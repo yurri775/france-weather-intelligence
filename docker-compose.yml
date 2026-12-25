@@ -38,7 +38,11 @@ services:
   dbt:
     <<: *unprivileged
     profiles: [tools]
-    build: ./dbt
+    image: ${WEATHER_DBT_IMAGE:-france-weather-intelligence-dbt:local}
+    build:
+      context: ./dbt
+      args:
+        WEATHER_VERSION: ${WEATHER_VERSION:-local}
     depends_on:
       postgres:
         condition: service_healthy
@@ -57,11 +61,13 @@ services:
 
   collector:
     <<: *unprivileged
-    image: ${WEATHER_COLLECTOR_IMAGE:-france-weather-intelligence-collector}
+    image: ${WEATHER_COLLECTOR_IMAGE:-france-weather-intelligence-collector:local}
     profiles: [tools]
     build:
       context: .
       dockerfile: ingestion/Dockerfile
+      args:
+        WEATHER_VERSION: ${WEATHER_VERSION:-local}
     depends_on:
       postgres:
         condition: service_healthy
@@ -80,9 +86,12 @@ services:
   api:
     <<: *unprivileged
     profiles: [live]
+    image: ${WEATHER_API_IMAGE:-france-weather-intelligence-api:local}
     build:
       context: .
       dockerfile: backend/Dockerfile
+      args:
+        WEATHER_VERSION: ${WEATHER_VERSION:-local}
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,6 +102,7 @@ services:
       PGHOST: postgres
       PGDATABASE: weather
       PGUSER: weather_reader
+      WEATHER_VERSION: ${WEATHER_VERSION:-local}
       WEATHER_API_REQUESTS_PER_MINUTE: ${WEATHER_API_REQUESTS_PER_MINUTE:-1200}
       PGPASSWORD: "${WEATHER_READER_PASSWORD:?Run bash scripts/init-env.sh}"
       PGCONNECT_TIMEOUT: "5"
@@ -102,6 +112,30 @@ services:
       interval: 10s
       timeout: 8s
       retries: 5
+
+  frontend:
+    <<: *unprivileged
+    profiles: [live]
+    image: ${WEATHER_FRONTEND_IMAGE:-france-weather-intelligence-frontend:local}
+    build:
+      context: ./frontend
+      args:
+        WEATHER_VERSION: ${WEATHER_VERSION:-local}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEATHER_FRONTEND_PORT:-3000}:3000"
+    environment:
+      WEATHER_API_URL: http://api:8000
+      WEATHER_VERSION: ${WEATHER_VERSION:-local}
+    networks: [api_access]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 8s
+      retries: 8
 
   collector-live:
     extends: collector

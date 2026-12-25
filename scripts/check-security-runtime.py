@@ -124,8 +124,15 @@ def tcp_psql(compose, role, password, query):
     )
 
 
-def write_env(path, credentials):
-    requested = {"WEATHER_API_PORT": "0", **credentials}
+def write_env(path, project, credentials):
+    requested = {
+        "WEATHER_API_PORT": "0", "WEATHER_VERSION": "security-check",
+        "WEATHER_API_IMAGE": f"{project}-api:security",
+        "WEATHER_COLLECTOR_IMAGE": f"{project}-collector:security",
+        "WEATHER_DBT_IMAGE": f"{project}-dbt:security",
+        "WEATHER_FRONTEND_IMAGE": f"{project}-frontend:security",
+        **credentials,
+    }
     with open(path, "w", opener=lambda name, flags: os.open(name, flags, 0o600)) as file:
         for key, value in requested.items():
             file.write(f"{key}={value}\n")
@@ -133,7 +140,7 @@ def write_env(path, credentials):
     assert len(set(credentials.values())) == len(ROLES)
 
 
-def verify_rotation(compose, path, credentials):
+def verify_rotation(compose, path, project, credentials):
     for role, key in ROLES.items():
         first = tcp_psql(compose, role, credentials[key], "SELECT current_user")
         assert first.returncode == 0 and first.stdout.strip() == role, role
@@ -156,14 +163,14 @@ def verify_rotation(compose, path, credentials):
         after = tcp_psql(compose, role, replacement[key], "SELECT current_user")
         assert before.returncode != 0 and "password authentication failed" in before.stderr, role
         assert after.returncode == 0 and after.stdout.strip() == role, role
-    write_env(path, replacement)
+    write_env(path, project, replacement)
     print("All four PostgreSQL passwords rotated in the disposable cluster.", flush=True)
 
 
 def check_stack(root, project):
     path = root / ".env"
     credentials = {key: secrets.token_hex(32) for key in ROLES.values()}
-    write_env(path, credentials)
+    write_env(path, project, credentials)
     compose = ["docker", "compose", "--env-file", str(path), "-p", project]
     api_compose = [*compose, "--profile", "live"]
     api_port = [*api_compose, "port", "api", "8000"]
@@ -200,7 +207,7 @@ def check_stack(root, project):
         assert limited and all(1 <= int(item[1]["Retry-After"]) <= 60 for item in limited)
         print("Request-rate limit returned 429 and Retry-After.", flush=True)
 
-        verify_rotation(compose, path, credentials)
+        verify_rotation(compose, path, project, credentials)
         run([*api_compose, "up", "-d", "--no-deps", "--force-recreate", "--wait", "api"])
         check_http_guards(localhost_url(output(api_port)))
         run([*compose, "run", "-T", "--rm", "--no-deps", "dbt", "run"])
@@ -208,6 +215,10 @@ def check_stack(root, project):
     finally:
         subprocess.run(["docker", "rm", "-f", quota_container], cwd=ROOT, check=False, capture_output=True)
         run([*api_compose, "down", "--volumes", "--remove-orphans", "--rmi", "local"])
+        subprocess.run([
+            "docker", "image", "rm",
+            *(f"{project}-{suffix}:security" for suffix in ("api", "collector", "dbt", "frontend")),
+        ], cwd=ROOT, check=False, capture_output=True)
 
 
 def main():

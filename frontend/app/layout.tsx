@@ -19,6 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <main id="contenu" className="container" tabIndex={-1}>{children}</main>
         <footer className="container footer">
           <span>Météo Intelligence · France</span>
+          <span>Version <code data-testid="deployed-version">{process.env.WEATHER_VERSION ?? "dev"}</code></span>
           <span>Données <a href="https://open-meteo.com/en/docs">Open-Meteo</a> · ERA5 · CAMS Europe</span>
         </footer>
       </body>

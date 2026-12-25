@@ -28,6 +28,7 @@ def main():
     parser.add_argument("--air-quality", action="store_true")
     args = parser.parse_args()
     assert get("/health") == {"status": "ok"}
+    assert get("/version")["version"]
     rows = get("/v1/weather/current")
     assert len({row["location_id"] for row in rows}) >= 20
     paris = get("/v1/weather/current/paris")

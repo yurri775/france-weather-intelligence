@@ -194,12 +194,16 @@ def check_installation(root, project):
     }
     append_settings(root / ".env", {
         "COMPOSE_PROJECT_NAME": project, "WEATHER_API_PORT": "0",
-        "WEATHER_COLLECTOR_IMAGE": f"{project}-collector",
+        "WEATHER_VERSION": "check-installation",
+        "WEATHER_API_IMAGE": f"{project}-api:check",
+        "WEATHER_COLLECTOR_IMAGE": f"{project}-collector:check",
+        "WEATHER_DBT_IMAGE": f"{project}-dbt:check",
+        "WEATHER_FRONTEND_IMAGE": f"{project}-frontend:check",
     })
     append_settings(root / ".env.airflow", {
         "COMPOSE_PROJECT_NAME": f"{project}-airflow", "AIRFLOW_UI_PORT": "0",
         "WEATHER_WAREHOUSE_NETWORK": f"{project}_warehouse",
-        "WEATHER_AIRFLOW_IMAGE": f"{project}-airflow-image", **slots,
+        "WEATHER_AIRFLOW_IMAGE": f"{project}-airflow-image:check", **slots,
     })
     weather_config = json.loads(output(root, ["docker", "compose", "config", "--format", "json"]))
     airflow_config = json.loads(output(root, [*orchestration, "config", "--format", "json"]))
@@ -251,7 +255,7 @@ def check_installation(root, project):
                 [*command, "-p", name, "down", "--volumes", "--remove-orphans"],
                 cwd=root, env=ISOLATED_ENV, check=False,
             )
-        images = [f"{project}-{suffix}" for suffix in ("api", "collector", "dbt", "airflow-image")]
+        images = [f"{project}-{suffix}:check" for suffix in ("api", "collector", "dbt", "frontend", "airflow-image")]
         subprocess.run(["docker", "image", "rm", *images], cwd=root, env=ISOLATED_ENV,
                        check=False, capture_output=True)
 

@@ -2,7 +2,10 @@ name: france-weather-airflow
 
 x-airflow-common: &airflow-common
   image: ${WEATHER_AIRFLOW_IMAGE:-france-weather-airflow:3.4.0-dbt1.9-python3.13}
-  build: ./airflow
+  build:
+    context: ./airflow
+    args:
+      WEATHER_VERSION: ${WEATHER_VERSION:-local}
   user: "50000:0"
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]

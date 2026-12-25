@@ -13,7 +13,7 @@ from urllib.request import urlopen
 def check_contract(get):
     paths = get("/openapi.json")["paths"]
     expected = {
-        "/health", "/ready",
+        "/health", "/ready", "/version",
         "/api/v1/cities", "/api/v1/cities/{city_id}",
         "/api/v1/weather/current", "/api/v1/weather/current/{city_id}",
         "/api/v1/weather/history/{city_id}", "/api/v1/weather/forecast/{city_id}",
@@ -30,6 +30,7 @@ def check_contract(get):
 
     assert get("/health") == {"status": "ok"}
     assert get("/ready") == {"status": "ready"}
+    assert get("/version")["service"] == "api" and get("/version")["version"]
     assert len(get("/api/v1/analytics/regional?day=2026-11-25")) == 13
 
     cities = get("/api/v1/cities?limit=100")
@@ -110,6 +111,7 @@ def check_contract(get):
 
 def check_empty_warehouse(get):
     assert get("/health") == {"status": "ok"}
+    assert get("/version")["version"]
     assert get("/ready", 503) == {"detail": "Warehouse unavailable"}
     city = get("/api/v1/cities/test-city")
     assert city["location_id"] == "test-city"

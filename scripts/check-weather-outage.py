@@ -125,6 +125,7 @@ def main():
         try:
             setup_database(database)
             base = start_api(database, container)
+            print("Étape 1/3 · Open-Meteo répond : relevé initial à 7,8 °C.", flush=True)
             collector(database, "fresh")
             check_browser(frontend, base, "fresh")
 
@@ -135,8 +136,20 @@ def main():
                          SET valid_at = valid_at - interval '1 hour', retrieved_at = retrieved_at - interval '1 hour'
                          WHERE location_id = 'paris'""",
             ])
+            print("Étape 2/3 · Open-Meteo indisponible : dernier relevé conservé et badge « Relevé ancien ».", flush=True)
             collector(database, "stale")
             check_browser(frontend, base, "stale")
+            print("Étape 3/3 · Open-Meteo revient : nouveau relevé à 9,2 °C et badge « À jour ».", flush=True)
+            collector(database, "recovered")
+            rows = output([
+                *POSTGRES, "psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-U", "weather_admin", "-d", database,
+                "-c", """SELECT count(*) || '|' || max((readings->>'temperature_2m')::numeric)
+                         FROM raw.weather_current WHERE location_id = 'paris'""",
+            ])
+            if rows != "2|9.2":
+                raise RuntimeError(f"Unexpected Paris history after recovery: {rows!r}")
+            check_browser(frontend, base, "recovered")
+            print("Scénario de panne validé : disponible → périmé avec avertissement → reprise fraîche.", flush=True)
             run(["docker", "stop", container], stdout=subprocess.DEVNULL)
             logs = output(["docker", "logs", container])
             marker = "FastAPI coverage for the outage scenario"
